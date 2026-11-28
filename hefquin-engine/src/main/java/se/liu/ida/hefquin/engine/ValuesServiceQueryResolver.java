@@ -19,6 +19,7 @@ import org.apache.jena.sparql.syntax.ElementBind;
 import org.apache.jena.sparql.syntax.ElementData;
 import org.apache.jena.sparql.syntax.ElementGroup;
 import org.apache.jena.sparql.syntax.ElementService;
+import org.apache.jena.sparql.syntax.ElementSubQuery;
 import org.apache.jena.sparql.syntax.ElementUnion;
 import org.apache.jena.sparql.syntax.ElementVisitor;
 import org.apache.jena.sparql.syntax.ElementVisitorBase;
@@ -179,10 +180,18 @@ public class ValuesServiceQueryResolver
 	{
 		final Element elmt = q.getQueryPattern();
 
-		// We are not expecting the query pattern to be
-		// anything else than a group graph pattern.
+		// Special case: if the query pattern is nothing but a sub-query,
+		// i.e., SELECT .. WHERE { SELECT .. WHERE { .. } }, then we apply
+		// the rewriting within that sub-query.
+		if ( elmt instanceof ElementSubQuery sqElmt ) {
+			expandValuesPlusServicePattern( sqElmt.getQuery() );
+			return;
+		}
+
+		// Except for the special case above, we are not expecting the
+		// query pattern to be anything else than a group graph pattern.
 		if ( ! (elmt instanceof ElementGroup) ) {
-			throw new UnsupportedOperationException();
+			throw new UnsupportedOperationException("Unsupported type of query pattern: " + elmt.getClass().getName() );
 		}
 
 		// Attempt to rewrite the query pattern.
