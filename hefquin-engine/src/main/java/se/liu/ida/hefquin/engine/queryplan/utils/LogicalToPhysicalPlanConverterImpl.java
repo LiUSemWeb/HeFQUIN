@@ -1,10 +1,15 @@
 package se.liu.ida.hefquin.engine.queryplan.utils;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+
+import org.apache.jena.sparql.core.Var;
 
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
+import se.liu.ida.hefquin.base.query.utils.ExpectedVariablesUtils;
 import se.liu.ida.hefquin.engine.queryplan.executable.NaryExecutableOp;
 import se.liu.ida.hefquin.engine.queryplan.info.QueryPlanningInfo;
 import se.liu.ida.hefquin.engine.queryplan.logical.BinaryLogicalOp;
@@ -134,6 +139,19 @@ public class LogicalToPhysicalPlanConverterImpl implements LogicalToPhysicalPlan
 		protected PhysicalPlan createPhysicalPlanWithUnaryRoot( final UnaryLogicalOp lop,
 		                                                        final QueryPlanningInfo qpInfo,
 		                                                        final PhysicalPlan child ) {
+			// Merge a project directly on top of another project into a single project that
+			// retains the intersection of their variables.
+			if (    lop instanceof LogicalOpProject project
+			     && child.getRootOperator() instanceof PhysicalOpProject childProject ) {
+				final Set<Var> vars = new HashSet<>( project.getVariables() );
+				vars.retainAll( childProject.getLogicalOperator().getVariables() );
+				return PhysicalPlanFactory.createPlan(
+						new LogicalOpProject( vars, project.mayReduce() ),
+						qpInfo,
+						lop2pop,
+						child.getSubPlan(0) );
+			}
+
 			return PhysicalPlanFactory.createPlan(lop, qpInfo, lop2pop, child);
 		}
 
@@ -203,6 +221,21 @@ public class LogicalToPhysicalPlanConverterImpl implements LogicalToPhysicalPlan
 							currentSubPlan,
 							nextChild );
 				}
+			}
+
+			// Add a project if the created plan may output variables that the
+			// multiway join is not expected to output.
+			final ExpectedVariables[] childrenVars = new ExpectedVariables[children.length];
+			for ( int i = 0; i < children.length; ++i ) {
+				childrenVars[i] = children[i].getExpectedVariables();
+			}
+			final Set<Var> mjVars = ExpectedVariablesUtils.unionOfAllVariables( lop.getExpectedVariables(childrenVars) );
+			final Set<Var> planVars = ExpectedVariablesUtils.unionOfAllVariables( currentSubPlan.getExpectedVariables() );
+			if ( ! mjVars.containsAll(planVars) ) {
+				return createPhysicalPlanWithUnaryRoot(
+						new LogicalOpProject( mjVars, lop.mayReduce() ),
+						null,
+						currentSubPlan );
 			}
 
 			return currentSubPlan;
