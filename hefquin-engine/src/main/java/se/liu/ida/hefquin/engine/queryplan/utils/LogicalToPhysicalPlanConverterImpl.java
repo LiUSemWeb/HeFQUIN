@@ -209,33 +209,7 @@ public class LogicalToPhysicalPlanConverterImpl implements LogicalToPhysicalPlan
 				}
 			}
 
-			// Add a project if the created plan may output variables that the
-			// multiway join is not expected to output. This is a known issue
-			// with LogicalOpGPAdd and LogicalOpGPOptAdd. When a request with
-			// projection variables is turned into such an operator, only the
-			// graph pattern of the request is kept, not its projection.
-			//
-			// Once LogicalOpGPAdd and LogicalOpGPOptAdd carry the projection
-			// (see issue #793), this project should no longer be needed.
-			//
-			// TODO: The physical operators that implement these logical
-			// operators (PhysicalOpBindJoinSPARQL, PhysicalOpIndexNestedLoopsJoin,
-			// PhysicalOpBindJoinBRTPF, and PhysicalOpLookupJoinViaWrapper) must
-			// also apply the projection, either in their requests or locally.
-			final ExpectedVariables[] childrenVars = new ExpectedVariables[children.length];
-			for ( int i = 0; i < children.length; ++i ) {
-				childrenVars[i] = children[i].getExpectedVariables();
-			}
-			final Set<Var> mjVars = ExpectedVariablesUtils.unionOfAllVariables( lop.getExpectedVariables(childrenVars) );
-			final Set<Var> planVars = ExpectedVariablesUtils.unionOfAllVariables( currentSubPlan.getExpectedVariables() );
-			if ( ! mjVars.containsAll(planVars) ) {
-				return createPhysicalPlanWithUnaryRoot(
-						new LogicalOpProject( mjVars, lop.mayReduce() ),
-						null,
-						currentSubPlan );
-			}
-
-			return currentSubPlan;
+			return addProjectIfNeeded(lop, children, currentSubPlan);
 		}
 
 		protected PhysicalPlan createPhysicalPlanForMultiwayLeftJoin( final LogicalOpMultiwayLeftJoin lop,
@@ -288,9 +262,48 @@ public class LogicalToPhysicalPlanConverterImpl implements LogicalToPhysicalPlan
 				}
 			}
 
-			return currentSubPlan;
+			return addProjectIfNeeded(lop, children, currentSubPlan);
 		}
 
-	} // end of helper class Worker
+		/**
+		 * Adds a project on top of the given plan if it may output
+		 * variables that are not in the set of expected variables of the
+		 * given multiway operator. Otherwise, returns the given plan as is.
+		 * <p>
+		 * Such extra variables are caused by a known issue with
+		 * {@link LogicalOpGPAdd} and {@link LogicalOpGPOptAdd}. When a request
+		 * with projection variables is turned into such an operator, only the
+		 * graph pattern of the request is kept, not its projection.
+		 * <p>
+		 * This project should no longer be needed once {@link LogicalOpGPAdd}
+		 * and {@link LogicalOpGPOptAdd} carry the projection (see issue #793)
+		 * and the physical operators that implement them apply it, either in
+		 * their requests or locally.
+		 *
+		 * @param lop      the multiway operator for which the plan was created
+		 * @param children the physical plans for the inputs of {@code lop}
+		 * @param plan     the physical plan created for {@code lop}
+		 * @return a plan with a project on top of the given plan if needed,
+		 *         or the given plan otherwise
+		 */
+		protected PhysicalPlan addProjectIfNeeded( final NaryLogicalOp lop,
+		                                           final PhysicalPlan[] children,
+		                                           final PhysicalPlan plan ) {
+			final ExpectedVariables[] childrenVars = new ExpectedVariables[children.length];
+			for ( int i = 0; i < children.length; ++i ) {
+				childrenVars[i] = children[i].getExpectedVariables();
+			}
+			final Set<Var> lopVars = ExpectedVariablesUtils.unionOfAllVariables( lop.getExpectedVariables(childrenVars) );
+			final Set<Var> planVars = ExpectedVariablesUtils.unionOfAllVariables( plan.getExpectedVariables() );
+			if ( ! lopVars.containsAll(planVars) ) {
+				return createPhysicalPlanWithUnaryRoot(
+						new LogicalOpProject( lopVars, lop.mayReduce() ),
+						null,
+						plan );
+			}
 
+			return plan;
+		}
+
+	}
 }
