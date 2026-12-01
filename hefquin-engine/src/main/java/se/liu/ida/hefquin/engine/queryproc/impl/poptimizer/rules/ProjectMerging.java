@@ -108,9 +108,13 @@ public class ProjectMerging implements RewritingRuleForPhysicalOptimization
 	 */
 	protected PhysicalOpProject merge( final PhysicalOpProject upperProject,
 	                                   final PhysicalOpProject lowerProject ) {
-		
 		final LogicalOpProject upperLop = upperProject.getLogicalOperator();
 		final LogicalOpProject lowerLop = lowerProject.getLogicalOperator();
+
+		// If the lower project contains all variables of the upper project, then
+		// the merged project is equal to the upper project, which can be reused.
+		if ( lowerLop.getVariables().containsAll( upperLop.getVariables() ) )
+			return upperProject;
 
 		final Set<Var> vars = new HashSet<>( upperLop.getVariables() );
 		vars.retainAll( lowerLop.getVariables() );
