@@ -1,7 +1,6 @@
 package se.liu.ida.hefquin.engine.queryplan.utils;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -139,19 +138,6 @@ public class LogicalToPhysicalPlanConverterImpl implements LogicalToPhysicalPlan
 		protected PhysicalPlan createPhysicalPlanWithUnaryRoot( final UnaryLogicalOp lop,
 		                                                        final QueryPlanningInfo qpInfo,
 		                                                        final PhysicalPlan child ) {
-			// Merge a project directly on top of another project into a single project that
-			// retains the intersection of their variables.
-			if (    lop instanceof LogicalOpProject project
-			     && child.getRootOperator() instanceof PhysicalOpProject childProject ) {
-				final Set<Var> vars = new HashSet<>( project.getVariables() );
-				vars.retainAll( childProject.getLogicalOperator().getVariables() );
-				return PhysicalPlanFactory.createPlan(
-						new LogicalOpProject( vars, project.mayReduce() ),
-						qpInfo,
-						lop2pop,
-						child.getSubPlan(0) );
-			}
-
 			return PhysicalPlanFactory.createPlan(lop, qpInfo, lop2pop, child);
 		}
 
