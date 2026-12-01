@@ -68,6 +68,16 @@ public class ProjectMerging implements RewritingRuleForPhysicalOptimization
 			final PhysicalPlan oldSubPlan = inputPlan.getSubPlan(0);
 			final PhysicalPlan subPlan = apply(oldSubPlan);
 			if ( subPlan.getRootOperator() instanceof PhysicalOpProject lowerProject ) {
+				final LogicalOpProject upperLop = upperProject.getLogicalOperator();
+				final LogicalOpProject lowerLop = lowerProject.getLogicalOperator();
+
+				// The subplan can be reused as the merged plan if the upper project
+				// keeps all variables of the lower project, and both projects have
+				// the same mayReduce setting.
+				if (    upperLop.getVariables().containsAll( lowerLop.getVariables() )
+				     && upperLop.mayReduce() == lowerLop.mayReduce() )
+					return subPlan;
+
 				return PhysicalPlanFactory.createPlan( merge(upperProject, lowerProject), null, subPlan.getSubPlan(0) );
 			}
 			else if ( subPlan.isSamePlan(oldSubPlan) ) {
