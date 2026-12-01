@@ -760,8 +760,9 @@ public class ProjectPushDown implements HeuristicForLogicalOptimization
 				null,
 				newSubPlans );
 
-		// Drop the project if the op can only output projection variables
-		// (or a subset of them), in which case the project has no effect.
+		// Drop the project if the new join-like operator can only output
+		// a subset of the project variables. In that case, the project
+		// has no effect.
 		final Set<Var> newJoinVars = ExpectedVariablesUtils.unionOfAllVariables( newJoin.getExpectedVariables() );
 		if ( projectOp.getVariables().containsAll(newJoinVars) ) {
 			return newJoin;
