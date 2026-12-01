@@ -8,7 +8,9 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
+import org.apache.jena.query.Query;
 import org.apache.jena.sparql.algebra.Op;
+import org.apache.jena.sparql.algebra.OpAsQuery;
 import org.apache.jena.sparql.algebra.op.*;
 import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.core.Var;
@@ -20,9 +22,11 @@ import se.liu.ida.hefquin.base.data.SolutionMapping;
 import se.liu.ida.hefquin.base.data.impl.SolutionMappingImpl;
 import se.liu.ida.hefquin.base.query.BGP;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
+import se.liu.ida.hefquin.base.query.SPARQLQuery;
 import se.liu.ida.hefquin.base.query.TriplePattern;
 import se.liu.ida.hefquin.base.query.impl.BGPImpl;
 import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl2;
+import se.liu.ida.hefquin.base.query.impl.SPARQLQueryImpl;
 import se.liu.ida.hefquin.base.query.impl.TriplePatternImpl;
 import se.liu.ida.hefquin.base.utils.Pair;
 import se.liu.ida.hefquin.engine.queryplan.logical.LogicalOperator;
@@ -41,6 +45,7 @@ import se.liu.ida.hefquin.federation.access.impl.req.SPARQLRequestImpl;
 import se.liu.ida.hefquin.federation.access.impl.req.TriplePatternRequestImpl;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 import se.liu.ida.hefquin.federation.members.WrappedRESTEndpoint;
+import se.liu.ida.hefquin.jenaext.sparql.algebra.OpUtils;
 import se.liu.ida.hefquin.jenaext.sparql.algebra.op.OpServiceWithParams;
 import se.liu.ida.hefquin.jenaext.sparql.algebra.op.OpServiceWithValues;
 
@@ -115,6 +120,9 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		}
 		else if ( jenaOp instanceof OpProject opProject ) {
 			return createPlanForProject(opProject, mayReduce, ctx);
+		}
+		else if ( jenaOp instanceof OpOrder opOrderBy ) {
+			return createPlanForOrderBy(opOrderBy, mayReduce, ctx);
 		}
 		else {
 			throw new IllegalArgumentException( "unsupported type of query pattern: " + jenaOp.getClass().getName() );
@@ -300,7 +308,7 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 				throw new IllegalArgumentException( "Invalid SERVICE clause: missing PARAMS for " + ep.toString() );
 
 			final SPARQLGraphPattern p =  new GenericSPARQLGraphPatternImpl2( jenaOp.getSubOp() );
-			final SPARQLRequest req = new SPARQLRequestImpl( p, null, mayReduce );
+			final SPARQLRequest req = new SPARQLRequestImpl( p, null, null, mayReduce );
 			final LogicalOpRequest<?,?> op = new LogicalOpRequest<>(ep, mayReduce, req);
 			return new LogicalPlanWithNullaryRootImpl(op, null);
 		}
@@ -345,7 +353,7 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 
 		if ( SPARQLfms.size() > 1 ) {
 			final SPARQLGraphPattern p = new GenericSPARQLGraphPatternImpl2( jenaOp.getSubOp() );
-			final SPARQLRequest req = new SPARQLRequestImpl( p, null, mayReduce );
+			final SPARQLRequest req = new SPARQLRequestImpl( p, null, null, mayReduce );
 			final Var var = Var.alloc( jenaOp.getService() );
 			final LogicalOpMultiRequest op = new LogicalOpMultiRequest(req, var, SPARQLfms);
 
@@ -353,7 +361,7 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		}
 		else if ( SPARQLfms.size() == 1 ) {
 			final SPARQLGraphPattern p = new GenericSPARQLGraphPatternImpl2( jenaOp.getSubOp() );
-			final SPARQLRequest req = new SPARQLRequestImpl( p, null, mayReduce );
+			final SPARQLRequest req = new SPARQLRequestImpl( p, null, null, mayReduce );
 			final LogicalOpRequest<?,?> op = new LogicalOpRequest<>(SPARQLfms.iterator().next(), mayReduce, req);
 
 			lplansList.add( new LogicalPlanWithNullaryRootImpl(op, null) );
@@ -369,7 +377,7 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 				// plan rewriting (e.g., projection push down) that is intended for one of the
 				// of these operators is not accidentally affecting other of these operators.
 				final SPARQLGraphPattern p =  new GenericSPARQLGraphPatternImpl2( jenaOp.getSubOp() );
-				final SPARQLRequest req = new SPARQLRequestImpl( p, null, mayReduce );
+				final SPARQLRequest req = new SPARQLRequestImpl( p, null, null, mayReduce );
 				final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(ep, mayReduce, req);
 				lplansList.add( new LogicalPlanWithNullaryRootImpl(reqOp, null) );
 			}
@@ -428,15 +436,30 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		return new LogicalPlanWithUnaryRootImpl(rootOp, null, subPlan);
 	}
 
+	protected LogicalPlan createPlanForOrderBy( final OpOrder jenaOp,
+	                                            final boolean mayReduce,
+	                                            final QueryProcContext ctx ) {
+		log.debug( "Applying ORDER BY over conditions {}", jenaOp.getConditions() );
+		final LogicalPlan subPlan = createPlan( jenaOp.getSubOp(), mayReduce, ctx );
+		final LogicalOpOrderBy rootOp = new LogicalOpOrderBy( jenaOp.getConditions(), mayReduce );
+		return new LogicalPlanWithUnaryRootImpl(rootOp, null, subPlan);
+	}
+
 	protected LogicalPlan createPlan( final Op jenaOp, final boolean mayReduce, final FederationMember fm ) {
 		log.debug(
 			"Creating plan for federation member {} using op {}",
 			fm.getClass().getSimpleName(),
 			jenaOp.getClass().getSimpleName() );
+
 		// If the federation member has a SPARQL endpoint interface, then
 		// we can simply wrap the whole query pattern in a single request.
 		if ( fm instanceof SPARQLEndpoint ep ) {
-			final SPARQLRequest req = new SPARQLRequestImpl( new GenericSPARQLGraphPatternImpl2(jenaOp), null, mayReduce );
+			final Op jenaOp2 = OpUtils.removeRenamedVariables(jenaOp);
+			final Query jenaQuery = OpAsQuery.asQuery(jenaOp2);
+			if ( mayReduce ) jenaQuery.setDistinct(true);
+
+			final SPARQLQuery q = new SPARQLQueryImpl(jenaQuery);
+			final SPARQLRequest req = new SPARQLRequestImpl(q);
 			final LogicalOpRequest<SPARQLRequest,SPARQLEndpoint> op = new LogicalOpRequest<>(ep, mayReduce, req);
 			return new LogicalPlanWithNullaryRootImpl(op, null);
 		}
