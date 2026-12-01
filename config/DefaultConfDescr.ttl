@@ -96,7 +96,7 @@ _:bListOfHeuristics
 
 _:bPhysicalOptimizer rdf:type ec:PhysicalOptimizer ;
     ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RuleBasedPhysicalOptimizerImpl" ;
-    ec:consturctorArguments ( _:bListOfRewritingRulesForPhysicalOptimization )
+    ec:constructorArguments ( _:bListOfRewritingRulesForPhysicalOptimization ) .
 
 _:bListOfRewritingRulesForPhysicalOptimization
     ec:elementsTypeName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RewritingRuleForPhysicalOptimization" ;
