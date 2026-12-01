@@ -83,7 +83,9 @@ _:b2 ec:sourcePlanner
          ec:constructorArguments ( _:bListOfPhysicalOpFactories )
      ] ;
      ec:physicalOptimizer
-                _:bNoPhysOptimizer .
+                ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RuleBasedPhysicalOptimizerImpl" ;
+                ec:constructorArguments ( _:bListOfRewritingRulesForPhysicalOptimization )
+                # _:bNoPhysOptimizer .
                 #_:bCostBasedGreedyOptimizer .
                 #_:bCardBasedGreedyOptimizer .
                 #_:bDPBasedBushyOptimizer .
@@ -113,6 +115,12 @@ _:bListOfHeuristics
         [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.loptimizer.heuristics.PushJoinUnderUnionWithRequests" ]
         [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.loptimizer.heuristics.PullUpLtgOverUnion" ]
         [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.loptimizer.heuristics.RemovePairsOfG2lAndL2g" ]
+    ) .
+
+_:bListOfRewritingRulesForPhysicalOptimization
+    ec:elementsTypeName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RewritingRuleForPhysicalOptimization" ;
+    ec:elements (
+        [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.rules.DeduplicationRemoval" ]
     ) .
 
 _:bListOfPhysicalOpFactories

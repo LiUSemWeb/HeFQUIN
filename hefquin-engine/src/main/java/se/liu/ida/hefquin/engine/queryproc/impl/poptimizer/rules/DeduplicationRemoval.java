@@ -1,7 +1,8 @@
 package se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.rules;
 
-import se.liu.ida.hefquin.engine.queryplan.physical.DuplicateRelatedBehavior;
+import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOperator;
+import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOperator.DuplicateRelatedBehavior;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlan;
 import se.liu.ida.hefquin.engine.queryplan.physical.impl.PhysicalOpDuplicateRemoval;
 import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalPlanFactory;
@@ -15,7 +16,7 @@ import se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RewritingRuleForPhysi
  *
  * <p>A {@link PhysicalOpDuplicateRemoval} is removed if its input plan
  * guarantees a duplicate-free result, as determined by the duplicate-related
- * behaviour of the operators in the plan.
+ * behavior of the operators in the plan.
  *
  * <p>The rule traverses the physical plan recursively to identify and remove
  * redundant duplicate-removal operators.
@@ -34,7 +35,6 @@ public class DeduplicationRemoval implements RewritingRuleForPhysicalOptimizatio
 	@Override
 	public PhysicalPlan apply( final PhysicalPlan inputPlan,
 	                           final QueryProcContext ctxt )
-			throws PhysicalOptimizationException
 	{
 		return apply(inputPlan);
 	}
@@ -59,10 +59,15 @@ public class DeduplicationRemoval implements RewritingRuleForPhysicalOptimizatio
 		if ( rootOp instanceof PhysicalOpDuplicateRemoval ) {
 			final PhysicalPlan subPlan = inputPlan.getSubPlan(0);
 			if ( guaranteesDuplicateFreeResult(subPlan) ) {
-				return subPlan;
+				return apply(subPlan);
 			}
 			else {
-				return inputPlan;
+				final PhysicalPlan newSubPlan = apply(subPlan);
+
+				if ( newSubPlan.isSamePlan(subPlan) )
+					return inputPlan;
+
+				return PhysicalPlanFactory.createPlan(rootOp, null, new PhysicalPlan[] { newSubPlan });
 			}
 		}
 		else {
@@ -87,7 +92,7 @@ public class DeduplicationRemoval implements RewritingRuleForPhysicalOptimizatio
 
 	/**
 	 * Determines whether the given physical plan guarantees a duplicate-free
-	 * result based on the duplicate-related behaviour of its operators.
+	 * result based on the duplicate-related behavior of its operators.
 	 *
 	 * <p>An operator with {@link DuplicateRelatedBehavior#REMOVAL_GUARANTEED}
 	 * guarantees a duplicate-free result. An operator with
@@ -103,12 +108,17 @@ public class DeduplicationRemoval implements RewritingRuleForPhysicalOptimizatio
 	protected boolean guaranteesDuplicateFreeResult( final PhysicalPlan inputPlan ) {
 		final PhysicalOperator op = inputPlan.getRootOperator();
 
-		switch ( op.getDuplicateRelatedBehavior() ) {
+		final int numberOfSubPlans = inputPlan.numberOfSubPlans();
+		final ExpectedVariables[] inputVars = new ExpectedVariables[numberOfSubPlans];
+
+		for ( int i = 0; i < numberOfSubPlans; i++ )
+			inputVars[i] = inputPlan.getSubPlan(i).getExpectedVariables();
+
+		switch ( op.getDuplicateRelatedBehavior(inputVars) ) {
 			case REMOVAL_GUARANTEED:
 				return true;
 
 			case NEUTRAL:
-				final int numberOfSubPlans = inputPlan.numberOfSubPlans();
 				for ( int i = 0; i < numberOfSubPlans; i++ ) {
 					if ( ! guaranteesDuplicateFreeResult( inputPlan.getSubPlan(i) ) ) {
 						return false;

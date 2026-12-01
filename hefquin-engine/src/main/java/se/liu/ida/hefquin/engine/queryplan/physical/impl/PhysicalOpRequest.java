@@ -10,10 +10,10 @@ import se.liu.ida.hefquin.engine.queryplan.info.QueryPlanningInfo;
 import se.liu.ida.hefquin.engine.queryplan.logical.LogicalOperator;
 import se.liu.ida.hefquin.engine.queryplan.logical.NullaryLogicalOp;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpRequest;
-import se.liu.ida.hefquin.engine.queryplan.physical.DuplicateRelatedBehavior;
 import se.liu.ida.hefquin.engine.queryplan.physical.NullaryPhysicalOpForLogicalOp;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOpFactory;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
+import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalOpUtils;
 import se.liu.ida.hefquin.federation.FederationMember;
 import se.liu.ida.hefquin.federation.access.BindingsRestrictedTriplePatternRequest;
 import se.liu.ida.hefquin.federation.access.DataRetrievalRequest;
@@ -88,7 +88,28 @@ public class PhysicalOpRequest<ReqType extends DataRetrievalRequest,
 	}
 
 	@Override
-	public DuplicateRelatedBehavior getDuplicateRelatedBehavior() { return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE; }
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables... inputVars ) {
+		final MemberType fm = lop.getFederationMember();
+		final ReqType req = lop.getRequest();
+
+		if ( fm instanceof TPFServer ) {
+			if ( req instanceof TriplePatternRequest triplePatternReq )
+				return PhysicalOpUtils.containsBlankNodes(triplePatternReq.getQueryPattern()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.NEUTRAL;
+		}
+		else if ( fm instanceof BRTPFServer ) {
+			if ( req instanceof TriplePatternRequest triplePatternReq )
+				return PhysicalOpUtils.containsBlankNodes(triplePatternReq.getQueryPattern()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.NEUTRAL;
+			if ( req instanceof BindingsRestrictedTriplePatternRequest )
+				return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+		}
+		else if ( fm instanceof SPARQLEndpoint || fm instanceof WrappedRESTEndpoint ) {
+			if ( req instanceof SPARQLRequest sparqlReq ) {
+				return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(sparqlReq);
+			}
+		}
+
+		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+	}
 
 	@Override
 	public boolean equals( final Object o ) {

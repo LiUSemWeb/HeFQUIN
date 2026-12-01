@@ -11,9 +11,9 @@ import se.liu.ida.hefquin.engine.queryplan.logical.LogicalOperator;
 import se.liu.ida.hefquin.engine.queryplan.logical.UnaryLogicalOp;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpGPAdd;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpGPOptAdd;
-import se.liu.ida.hefquin.engine.queryplan.physical.DuplicateRelatedBehavior;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOpFactory;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
+import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalOpUtils;
 import se.liu.ida.hefquin.federation.FederationMember;
 import se.liu.ida.hefquin.federation.members.BRTPFServer;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
@@ -128,7 +128,15 @@ public class PhysicalOpIndexNestedLoopsJoin extends BaseForPhysicalOpSingleInput
 	}
 
 	@Override
-	public DuplicateRelatedBehavior getDuplicateRelatedBehavior() { return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE; }
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
+		if ( lop instanceof LogicalOpGPAdd )
+			return DuplicateRelatedBehavior.NEUTRAL;
+
+		if ( lop instanceof LogicalOpGPOptAdd )
+			return PhysicalOpUtils.getDuplicateRelatedBehaviorForLeftOuterJoin(inputVars);
+		else
+			throw new IllegalArgumentException("Unsupported type of operator: " + lop.getClass().getName() );
+	}
 
 	@Override
 	public boolean equals( final Object o ) {

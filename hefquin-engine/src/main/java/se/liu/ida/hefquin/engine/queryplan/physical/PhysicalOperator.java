@@ -49,5 +49,39 @@ public interface PhysicalOperator extends QueryPlanOperator
 
 	void visit( PhysicalPlanVisitor visitor );
 
-	DuplicateRelatedBehavior getDuplicateRelatedBehavior();
+	/**
+	 * Returns the duplicate-related behavior of this operator when its
+	 * {@code mayReduce} flag is set.
+	 */
+	DuplicateRelatedBehavior getDuplicateRelatedBehavior( ExpectedVariables ... inputVars );
+
+	/**
+	 * Describes how a physical operator affects the duplicate-related behavior
+	 * of the solution mappings it produces.
+	 *
+	 * <ul>
+	 *   <li>
+	 *     {@code REMOVAL_GUARANTEED}: The operator is implemented in a way that
+	 *     guarantees duplicate-free results, provided that its {@code mayReduce}
+	 *     flag is set.
+	 *   </li>
+	 *   <li>
+	 *     {@code NEUTRAL}: The operator does not explicitly remove duplicates,
+	 *     but guarantees duplicate-free results if its input is duplicate-free.
+	 *     In other words, it never produces identical output mappings from
+	 *     distinct input mappings.
+	 *   </li>
+	 *   <li>
+	 *     {@code DUPLICATES_POSSIBLE}: The operator cannot guarantee duplicate-free
+	 *     results. Consequently, its output may contain duplicates even if its
+	 *     input is duplicate-free.
+	 *   </li>
+	 * </ul>
+	 */
+	public enum DuplicateRelatedBehavior
+	{
+		REMOVAL_GUARANTEED,
+		NEUTRAL,
+		DUPLICATES_POSSIBLE
+	}
 }

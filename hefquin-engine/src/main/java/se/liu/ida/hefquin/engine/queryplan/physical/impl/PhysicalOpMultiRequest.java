@@ -1,5 +1,7 @@
 package se.liu.ida.hefquin.engine.queryplan.physical.impl;
 
+import java.util.Set;
+
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.engine.queryplan.executable.NullaryExecutableOp;
 import se.liu.ida.hefquin.engine.queryplan.executable.impl.ops.ExecOpMultiRequest;
@@ -7,10 +9,14 @@ import se.liu.ida.hefquin.engine.queryplan.info.QueryPlanningInfo;
 import se.liu.ida.hefquin.engine.queryplan.logical.LogicalOperator;
 import se.liu.ida.hefquin.engine.queryplan.logical.NullaryLogicalOp;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpMultiRequest;
-import se.liu.ida.hefquin.engine.queryplan.physical.DuplicateRelatedBehavior;
 import se.liu.ida.hefquin.engine.queryplan.physical.NullaryPhysicalOpForLogicalOp;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOpFactory;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
+import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalOpUtils;
+import se.liu.ida.hefquin.federation.FederationMember;
+import se.liu.ida.hefquin.federation.access.SPARQLRequest;
+import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
+import se.liu.ida.hefquin.federation.members.WrappedRESTEndpoint;
 
 /**
  * A physical operator that is meant to be used for the logical operator
@@ -57,8 +63,18 @@ public class PhysicalOpMultiRequest implements NullaryPhysicalOpForLogicalOp
 		visitor.visit(this);
 	}
 
+
 	@Override
-	public DuplicateRelatedBehavior getDuplicateRelatedBehavior() { return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE; }
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables... inputVars ) {
+		final Set<FederationMember> fm = lop.getFederationMembers();
+		final SPARQLRequest req = lop.getRequest();
+
+		if ( fm instanceof SPARQLEndpoint || fm instanceof WrappedRESTEndpoint ) {
+			return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(req);
+		}
+
+		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+	}
 
 	@Override
 	public boolean equals( final Object o ) {
@@ -94,5 +110,7 @@ public class PhysicalOpMultiRequest implements NullaryPhysicalOpForLogicalOp
 			throw new UnsupportedOperationException( "Unsupported type of logical operator: " + lop.getClass().getName() + "." );
 		}
 	}
+
+
 
 }

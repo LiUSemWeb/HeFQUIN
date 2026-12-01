@@ -13,9 +13,9 @@ import se.liu.ida.hefquin.engine.queryplan.logical.BinaryLogicalOp;
 import se.liu.ida.hefquin.engine.queryplan.logical.LogicalOperator;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpJoin;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpLeftJoin;
-import se.liu.ida.hefquin.engine.queryplan.physical.DuplicateRelatedBehavior;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOpFactory;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
+import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalOpUtils;
 
 /**
  * A physical operator that implements the hash join algorithm to perform
@@ -67,7 +67,12 @@ public class PhysicalOpHashJoin2 extends BaseForPhysicalOpBinaryJoin
 	}
 
 	@Override
-	public DuplicateRelatedBehavior getDuplicateRelatedBehavior() { return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE; }
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
+		if ( ! useOuterJoinSemantics )
+			return DuplicateRelatedBehavior.NEUTRAL;
+
+		return PhysicalOpUtils.getDuplicateRelatedBehaviorForLeftOuterJoin( inputVars );
+	}
 
 	@Override
 	public boolean equals( final Object o ) {
@@ -132,7 +137,7 @@ public class PhysicalOpHashJoin2 extends BaseForPhysicalOpBinaryJoin
 		}
 	}
 
-	public static PhysicalOpHashJoin2 getInstanceForOuterJoin(final boolean mayReduce) {
+	public static PhysicalOpHashJoin2 getInstanceForOuterJoin( final boolean mayReduce ) {
 		if ( mayReduce ) {
 			if ( outerJoinMayReduce == null )
 				outerJoinMayReduce = new PhysicalOpHashJoin2(true, true);

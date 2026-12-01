@@ -14,7 +14,6 @@ import se.liu.ida.hefquin.engine.queryplan.executable.impl.ops.ExecOpParallelMul
 import se.liu.ida.hefquin.engine.queryplan.info.QueryPlanningInfo;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpMultiwayLeftJoin;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpRequest;
-import se.liu.ida.hefquin.engine.queryplan.physical.DuplicateRelatedBehavior;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOperator;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlan;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
@@ -144,8 +143,27 @@ public class PhysicalOpParallelMultiLeftJoin implements UnaryPhysicalOp
 		visitor.visit(this);
 	}
 
+	/**
+	 * The operator is neutral if every optional part is guaranteed to have all
+	 * variables shared with the mandatory input bound in both inputs. Otherwise,
+	 * duplicate solution mappings may be produced.
+	 */
 	@Override
-	public DuplicateRelatedBehavior getDuplicateRelatedBehavior() { return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE; }
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables... inputVars ) {
+		final ExpectedVariables mandatoryVars = inputVars[0];
+
+		for ( final LogicalOpRequest<?, ?> optionalPart : optionalParts ) {
+			final ExpectedVariables optionalVars = optionalPart.getRequest().getExpectedVariables();
+
+			final Set<Var> joinVars = ExpectedVariablesUtils.intersectionOfAllVariables(mandatoryVars, optionalVars);
+			final Set<Var> certainVarsInBothInputs = ExpectedVariablesUtils.intersectionOfCertainVariables(mandatoryVars, optionalVars);
+
+			if ( ! certainVarsInBothInputs.containsAll(joinVars) )
+				return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+		}
+
+		return DuplicateRelatedBehavior.NEUTRAL;
+	}
 
 	@Override
 	public boolean equals( final Object o ) {
