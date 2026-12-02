@@ -244,13 +244,13 @@ public class ValuesServiceQueryResolver
 		// however: if the element within the group is a union pattern,
 		// then we recursively expand the VALUES & SERVICE combinations
 		// inside each sub-pattern of the union.
+		if ( eg.size() == 1  &&  eg.get(0) instanceof ElementUnion eu ) {
+			final Element eu2 = expandValuesPlusServicePattern(eu);
+			return ( eu == eu2 ) ? eg : eu2;
+		}
+
 		if ( eg.size() < 2 ) {
-			if ( eg.get(0) instanceof ElementUnion eu ) {
-				final Element eu2 = expandValuesPlusServicePattern(eu);
-				return ( eu == eu2 ) ? eg : eu2;
-			}
-			else
-				return eg;
+			return eg;
 		}
 
 		// Rewrite the elements of the query pattern.
