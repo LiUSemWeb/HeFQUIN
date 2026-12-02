@@ -60,6 +60,21 @@
             <p style="padding-left:2em">
                 Use this argument to provide the base IRI to be used for the mapping process. If not provided, an internal default base IRI is used.
             </p>
+            <p id="--printMappingExpression" style="font-weight:bold">
+                --printMappingExpression
+            </p>
+            <p style="padding-left:2em">
+                Use this argument to instruct the RML materialization component of HeFQUIN to print the mapping expression produced by translating the given RML description into mapping algebra.
+            </p>
+            <p style="padding-left:2em">
+                The expression is printed to stdout. If you want to print it to a file, use the <a href="#--printMappingExpressionToFile">--printMappingExpressionToFile</a> argument instead.
+            </p>
+            <p id="--printMappingExpressionToFile" style="font-weight:bold">
+                --printMappingExpressionToFile &lt;<em>file</em>>
+            </p>
+            <p style="padding-left:2em">
+                Like the <a href="#--printMappingExpression">--printMappingExpression</a> argument, but prints the expression to the specified file. If the specified file already exists, the output will be appended rather than overwritten.
+            </p>
         </section>
 
         <section>
