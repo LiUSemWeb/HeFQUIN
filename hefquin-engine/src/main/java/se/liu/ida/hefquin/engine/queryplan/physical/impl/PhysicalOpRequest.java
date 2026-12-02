@@ -94,11 +94,11 @@ public class PhysicalOpRequest<ReqType extends DataRetrievalRequest,
 
 		if ( fm instanceof TPFServer ) {
 			if ( req instanceof TriplePatternRequest triplePatternReq )
-				return PhysicalOpUtils.containsBlankNodes(triplePatternReq.getQueryPattern()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.NEUTRAL;
+				return PhysicalOpUtils.containsBlankNodes(triplePatternReq.getQueryPattern().asJenaTriple()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.NEUTRAL;
 		}
 		else if ( fm instanceof BRTPFServer ) {
 			if ( req instanceof TriplePatternRequest triplePatternReq )
-				return PhysicalOpUtils.containsBlankNodes(triplePatternReq.getQueryPattern()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.NEUTRAL;
+				return PhysicalOpUtils.containsBlankNodes(triplePatternReq.getQueryPattern().asJenaTriple()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.NEUTRAL;
 			if ( req instanceof BindingsRestrictedTriplePatternRequest )
 				return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 		}

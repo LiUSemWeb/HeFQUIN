@@ -2,6 +2,8 @@ package se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.rules;
 
 import static org.junit.Assert.assertTrue;
 
+import java.util.Collections;
+
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.QueryFactory;
@@ -10,12 +12,14 @@ import org.apache.jena.sparql.expr.E_IsIRI;
 import org.apache.jena.sparql.expr.Expr;
 import org.apache.jena.sparql.expr.ExprVar;
 import org.apache.jena.sparql.syntax.Element;
+import org.junit.Ignore;
 import org.junit.Test;
 
 import se.liu.ida.hefquin.base.data.SolutionMapping;
 import se.liu.ida.hefquin.base.data.utils.SolutionMappingUtils;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
 import se.liu.ida.hefquin.base.query.TriplePattern;
+import se.liu.ida.hefquin.base.query.impl.BGPImpl;
 import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl1;
 import se.liu.ida.hefquin.base.query.impl.TriplePatternImpl;
 import se.liu.ida.hefquin.engine.EngineTestBase;
@@ -33,7 +37,9 @@ import se.liu.ida.hefquin.engine.queryplan.physical.impl.PhysicalOpFixedSolMap;
 import se.liu.ida.hefquin.engine.queryplan.physical.impl.PhysicalOpHashJoin2;
 import se.liu.ida.hefquin.engine.queryplan.physical.impl.PhysicalOpRequest;
 import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalPlanFactory;
+import se.liu.ida.hefquin.federation.access.impl.req.BindingsRestrictedTriplePatternRequestImpl;
 import se.liu.ida.hefquin.federation.access.impl.req.SPARQLRequestImpl;
+import se.liu.ida.hefquin.federation.access.impl.req.TriplePatternRequestImpl;
 
 public class DeduplicationRemovalTest extends EngineTestBase
 {
@@ -329,5 +335,352 @@ public class DeduplicationRemovalTest extends EngineTestBase
 		assertTrue( subPlan.getRootOperator() instanceof PhysicalOpHashJoin2 );
 		assertTrue( subPlan.getSubPlan(0).getRootOperator() instanceof PhysicalOpRequest );
 		assertTrue( subPlan.getSubPlan(1).getRootOperator() instanceof PhysicalOpRequest );
+	}
+
+	@Test
+	public void triplePatternReqToTPFServerWithBlankNode() {
+		// Triple pattern request to a TPF server.
+		// The deduplication operator is kept because the input may
+		// contain duplicates due to a blank node in the triple pattern.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, v1, NodeFactory.createBlankNode());
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new TPFServerForTest(),
+			false,
+			new TriplePatternRequestImpl(tp1) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.isSamePlan(requestPlan) );
+	}
+
+	@Test
+	public void triplePatternReqToTPFServerWithoutBlankNode() {
+		// Triple pattern request to a TPF server.
+		// The deduplication operator is removed because the input is guaranteed to
+		// be duplicate-free due to the absence of blank nodes in the triple pattern.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, v1, v1);
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new TPFServerForTest(),
+			false,
+			new TriplePatternRequestImpl(tp1) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.getRootOperator() instanceof PhysicalOpRequest );
+	}
+
+	@Test
+	public void triplePatternReqToBRTPFServerWithBlankNode() {
+		// Triple pattern request to a Bindings-Restricted TPF server.
+		// The deduplication operator is kept because the input may
+		// contain duplicates due to a blank node in the triple pattern.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, v1, NodeFactory.createBlankNode());
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new BRTPFServerForTest(),
+			false,
+			new TriplePatternRequestImpl(tp1) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.isSamePlan(requestPlan) );
+	}
+
+	@Test
+	public void triplePatternReqToBRTPFServerWithoutBlankNode() {
+		// Triple pattern request to a Bindings-Restricted TPF server.
+		// The deduplication operator is removed because the input is guaranteed to
+		// be duplicate-free due to the absence of blank nodes in the triple pattern.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, v1, v1);
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new BRTPFServerForTest(),
+			false,
+			new TriplePatternRequestImpl(tp1) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.getRootOperator() instanceof PhysicalOpRequest );
+	}
+
+	@Test
+	public void brTriplePatternReqToBRTPFServer() {
+		// Bindings-Restricted triple pattern request to a Bindings-Restricted TPF server.
+		// The deduplication operator is kept because the same triple pattern
+		// may produce duplicate solutions when evaluated against multiple input bindings.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, v1, v1);
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new BRTPFServerForTest(),
+			false,
+			new BindingsRestrictedTriplePatternRequestImpl(tp1, Collections.emptySet()) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.isSamePlan(requestPlan) );
+	}
+
+	@Test
+	public void sparqlReqToSPARQLEndpointDistinctRequiredTrue() {
+		// SPARQL request to a SPARQL endpoint.
+		// The deduplication operator is removed because the input is guaranteed to
+		// be duplicate-free due to the DISTINCT requirement in the SPARQL request.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, v1, v1);
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exA.org"),
+			false,
+			new SPARQLRequestImpl(tp1, null, null, true) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.getRootOperator() instanceof PhysicalOpRequest );
+	}
+
+	@Test
+	public void sparqlReqToSPARQLEndpointBGPWithBlankNode() {
+		// SPARQL request to a SPARQL endpoint with a directly constructed BGP.
+		// The deduplication operator is kept because the input may
+		// contain duplicates due to a blank node in the BGP of the SPARQL request.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, NodeFactory.createBlankNode(), v1);
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exA.org"),
+			false,
+			new SPARQLRequestImpl(new BGPImpl(tp1), null, null, false) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.isSamePlan(requestPlan) );
+	}
+
+	@Test
+	public void sparqlReqToSPARQLEndpointBGPWithoutBlankNodes() {
+		// SPARQL request to a SPARQL endpoint with a directly constructed BGP.
+		// The deduplication operator is removed because the input is guaranteed to
+		// be duplicate-free due to the absence of blank nodes in the BGP of the SPARQL request.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, v1, v1);
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exA.org"),
+			false,
+			new SPARQLRequestImpl(new BGPImpl(tp1), null, null, false) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.getRootOperator() instanceof PhysicalOpRequest );
+	}
+
+	@Test
+	public void sparqlReqToSPARQLEndpointBGPWithFilter() {
+		// A SPARQL request to a SPARQL endpoint with a parsed BGP with filter.
+		// The deduplication operator is removed because the BGP contains no blank
+		// nodes and therefore is guaranteed to produce duplicate-free results.
+
+		// set up
+		final String query =
+			"SELECT * WHERE {"
+			+ " ?s <http://example.org/p> ?o ."
+			+ " FILTER(isIRI(?s))"
+			+ "}";
+
+		final Element el = QueryFactory.create(query).getQueryPattern();
+		final SPARQLGraphPattern pattern = new GenericSPARQLGraphPatternImpl1(el);
+
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exA.org"),
+			false,
+			new SPARQLRequestImpl(pattern) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.getRootOperator() instanceof PhysicalOpRequest );
+	}
+
+	@Ignore
+	public void sparqlReqToSPARQLEndpointBGPWithFilterAndBlankNode() {
+		// A SPARQL request to a SPARQL endpoint with a parsed BGP containing a blank node and a filter.
+		// The deduplication operator is not removed because the BGP contains blank nodes and therefore
+		// does not guarantee duplicate-free results.
+
+		// set up
+		final String query =
+			"SELECT * WHERE {"
+			+ " _:blankNode <http://example.org/p> ?o ."
+			+ " FILTER(isIRI(?s))"
+			+ "}";
+
+		final Element el = QueryFactory.create(query).getQueryPattern();
+		final SPARQLGraphPattern pattern = new GenericSPARQLGraphPatternImpl1(el);
+
+
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exA.org"),
+			false,
+			new SPARQLRequestImpl(pattern) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.isSamePlan(requestPlan) );
+	}
+
+	@Test
+	public void sparqlReqToSPARQLEndpointWithOnlyFilter() {
+		// A SPARQL request to a SPARQL endpoint containing only a FILTER clause.
+		// The deduplication operator is removed because a FILTER clause cannot
+		// introduce duplicates.
+
+		// set up
+		final String query =
+			"SELECT * WHERE {"
+			+ " FILTER(true)"
+			+ "}";
+
+		final Element el = QueryFactory.create(query).getQueryPattern();
+		final SPARQLGraphPattern pattern = new GenericSPARQLGraphPatternImpl1(el);
+
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exA.org"),
+			false,
+			new SPARQLRequestImpl(pattern) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.getRootOperator() instanceof PhysicalOpRequest );
+	}
+
+	@Test
+	public void sparqlReqToSPARQLEndpointParsedBGPWithoutBlankNodes() {
+		// SPARQL request to a SPARQL endpoint with a parsed BGP.
+		// The deduplication operator is removed because the input is guaranteed to
+		// be duplicate-free due to the absence of blank nodes in the BGP of the SPARQL request.
+
+		// set up
+		final String query =
+			"SELECT * WHERE {"
+			+ " ?s <http://example.org/p> ?o ."
+			+ "}";
+
+		final Element el = QueryFactory.create(query).getQueryPattern();
+		final SPARQLGraphPattern pattern = new GenericSPARQLGraphPatternImpl1(el);
+
+		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exA.org"),
+			false,
+			new SPARQLRequestImpl(pattern) );
+		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
+		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
+
+		// check
+		assertTrue( result.getRootOperator() instanceof PhysicalOpRequest );
 	}
 }
