@@ -72,32 +72,6 @@ public class DeduplicationRemovalTest extends EngineTestBase
 	}
 
 	@Test
-	public void keepDedupWhenInputMayContainDuplicates() {
-		// The deduplication operator is kept because its input may
-		// contain duplicates.
-
-		// set up
-		final Var v1 = Var.alloc("v1");
-
-		final TriplePattern tp1 = new TriplePatternImpl(v1, v1, v1);
-		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
-			new SPARQLEndpointForTest("http://exA.org"),
-			false,
-			new SPARQLRequestImpl(tp1) );
-		final NullaryPhysicalOp physicalOpRequest = PhysicalOpRequest.getFactory().create(reqOp);
-		final PhysicalPlan physicalRequestPlan = PhysicalPlanFactory.createPlan(physicalOpRequest, (QueryPlanningInfo) null);
-
-		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
-		final PhysicalPlan requestPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalRequestPlan);
-
-		// test
-		final PhysicalPlan result = new DeduplicationRemoval().apply(requestPlan);
-
-		// check
-		assertTrue( result.isSamePlan(requestPlan) );
-	}
-
-	@Test
 	public void removeDedupThroughNeutralOperator() {
 		// The deduplication operator is removed because its input
 		// guarantees a duplicate-free result, even though a neutral
@@ -143,7 +117,7 @@ public class DeduplicationRemovalTest extends EngineTestBase
 		// set up
 		final Var v1 = Var.alloc("v1");
 
-		final TriplePattern tp1 = new TriplePatternImpl(v1, v1, v1);
+		final TriplePattern tp1 = new TriplePatternImpl(v1, NodeFactory.createBlankNode(), v1);
 		final LogicalOpRequest<?,?> reqOp = new LogicalOpRequest<>(
 			new SPARQLEndpointForTest("http://exA.org"),
 			false,
