@@ -55,34 +55,8 @@ public class ProjectMerging implements RewritingRuleForPhysicalOptimization
 	 */
 	public PhysicalPlan apply( final PhysicalPlan inputPlan ) {
 		final int numberOfSubPlans = inputPlan.numberOfSubPlans();
-		if ( numberOfSubPlans == 0 ) {
+		if ( numberOfSubPlans == 0 )
 			return inputPlan;
-		}
-
-		// Merge a project directly on top of another project into a single project.
-		// The subplan is rewritten first so that chains of projects are merged as well.
-		if ( inputPlan.getRootOperator() instanceof PhysicalOpProject upperProject ) {
-			final PhysicalPlan oldSubPlan = inputPlan.getSubPlan(0);
-			final PhysicalPlan subPlan = apply(oldSubPlan);
-			if ( subPlan.getRootOperator() instanceof PhysicalOpProject lowerProject ) {
-				final LogicalOpProject upperLop = upperProject.getLogicalOperator();
-				final LogicalOpProject lowerLop = lowerProject.getLogicalOperator();
-
-				// The subplan can be reused as the merged plan if the upper project
-				// keeps all variables of the lower project, and both projects have
-				// the same mayReduce setting.
-				if (    upperLop.getVariables().containsAll( lowerLop.getVariables() )
-				     && upperLop.mayReduce() == lowerLop.mayReduce() )
-					return subPlan;
-
-				return PhysicalPlanFactory.createPlan( merge(upperProject, lowerProject), null, subPlan.getSubPlan(0) );
-			}
-			else if ( subPlan.isSamePlan(oldSubPlan) ) {
-				return inputPlan;
-			}
-
-			return PhysicalPlanFactory.createPlan(upperProject, null, subPlan);
-		}
 
 		// Apply the rewriting rule recursively to all of the subplans.
 		final PhysicalPlan[] newSubPlans = new PhysicalPlan[numberOfSubPlans];
@@ -94,10 +68,26 @@ public class ProjectMerging implements RewritingRuleForPhysicalOptimization
 				noChanges = false;
 			}
 		}
-		
+
+		// Merge a project directly on top of another project into a single project.
+		if (    inputPlan.getRootOperator() instanceof PhysicalOpProject upperProject
+			 && newSubPlans[0].getRootOperator() instanceof PhysicalOpProject lowerProject ) {
+			final LogicalOpProject upperLop = upperProject.getLogicalOperator();
+			final LogicalOpProject lowerLop = lowerProject.getLogicalOperator();
+
+			// The subplan can be reused as the merged plan if the upper project
+			// keeps all variables of the lower project, and both projects have
+			// the same mayReduce setting.
+			if (    upperLop.getVariables().containsAll( lowerLop.getVariables() )
+				 && upperLop.mayReduce() == lowerLop.mayReduce() )
+				return newSubPlans[0];
+
+			return PhysicalPlanFactory.createPlan( merge(upperProject, lowerProject), null, newSubPlans[0].getSubPlan(0) );
+		}
+
 		if ( noChanges )
 			return inputPlan;
-		
+
 		final PhysicalOperator rootOp = inputPlan.getRootOperator();
 		return PhysicalPlanFactory.createPlan(rootOp, null, newSubPlans);
 	}
