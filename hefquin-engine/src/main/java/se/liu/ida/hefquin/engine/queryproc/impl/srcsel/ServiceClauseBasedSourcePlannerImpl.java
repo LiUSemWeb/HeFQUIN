@@ -14,6 +14,7 @@ import org.apache.jena.sparql.algebra.OpAsQuery;
 import org.apache.jena.sparql.algebra.op.*;
 import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.engine.Rename;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +46,6 @@ import se.liu.ida.hefquin.federation.access.impl.req.SPARQLRequestImpl;
 import se.liu.ida.hefquin.federation.access.impl.req.TriplePatternRequestImpl;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 import se.liu.ida.hefquin.federation.members.WrappedRESTEndpoint;
-import se.liu.ida.hefquin.jenaext.sparql.algebra.OpUtils;
 import se.liu.ida.hefquin.jenaext.sparql.algebra.op.OpServiceWithParams;
 import se.liu.ida.hefquin.jenaext.sparql.algebra.op.OpServiceWithValues;
 
@@ -67,7 +67,12 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 			throws SourcePlanningException
 	{
 		log.debug( "Starting source selection with root operator = {}", jenaOp );
-		final LogicalPlan sa = createPlan(jenaOp, false, ctx);
+
+		// Remove the variable renaming done by Jena's `TransformScopeRename`
+		final Op jenaOp2 = Rename.reverseVarRename(jenaOp, true);
+
+		final LogicalPlan sa = createPlan(jenaOp2, false, ctx);
+
 		log.debug( "Finished source selection. Plan root = {}", sa.getRootOperator() );
 
 		final SourcePlanningStats myStats = new SourcePlanningStatsImpl();
@@ -454,8 +459,7 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		// If the federation member has a SPARQL endpoint interface, then
 		// we can simply wrap the whole query pattern in a single request.
 		if ( fm instanceof SPARQLEndpoint ep ) {
-			final Op jenaOp2 = OpUtils.removeRenamedVariables(jenaOp);
-			final Query jenaQuery = OpAsQuery.asQuery(jenaOp2);
+			final Query jenaQuery = OpAsQuery.asQuery(jenaOp);
 			if ( mayReduce ) jenaQuery.setDistinct(true);
 
 			final SPARQLQuery q = new SPARQLQueryImpl(jenaQuery);
