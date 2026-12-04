@@ -39,13 +39,10 @@ public class ProjectMerging implements RewritingRuleForPhysicalOptimization
 	 * @param inputPlan the physical plan to rewrite
 	 * @param ctxt the context for query processing
 	 * @return the rewritten physical plan
-	 * @throws PhysicalOptimizationException if an error occurs during optimization
 	 */
 	@Override
 	public PhysicalPlan apply( final PhysicalPlan inputPlan,
-	                           final QueryProcContext ctxt )
-			throws PhysicalOptimizationException
-	{
+	                           final QueryProcContext ctxt ) {
 		return apply(inputPlan);
 	}
 
