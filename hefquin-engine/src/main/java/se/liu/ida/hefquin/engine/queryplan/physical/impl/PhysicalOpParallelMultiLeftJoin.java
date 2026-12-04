@@ -143,6 +143,28 @@ public class PhysicalOpParallelMultiLeftJoin implements UnaryPhysicalOp
 		visitor.visit(this);
 	}
 
+	/**
+	 * The operator is neutral if every optional part is guaranteed to have all
+	 * variables shared with the mandatory input bound in both inputs. Otherwise,
+	 * duplicate solution mappings may be produced.
+	 */
+	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables... inputVars ) {
+		final ExpectedVariables mandatoryVars = inputVars[0];
+
+		for ( final LogicalOpRequest<?, ?> optionalPart : optionalParts ) {
+			final ExpectedVariables optionalVars = optionalPart.getRequest().getExpectedVariables();
+
+			final Set<Var> joinVars = ExpectedVariablesUtils.intersectionOfAllVariables(mandatoryVars, optionalVars);
+			final Set<Var> certainVarsInBothInputs = ExpectedVariablesUtils.intersectionOfCertainVariables(mandatoryVars, optionalVars);
+
+			if ( ! certainVarsInBothInputs.containsAll(joinVars) )
+				return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+		}
+
+		return DuplicateRelatedBehavior.NEUTRAL;
+	}
+
 	@Override
 	public boolean equals( final Object o ) {
 		if ( o == this ) return true;

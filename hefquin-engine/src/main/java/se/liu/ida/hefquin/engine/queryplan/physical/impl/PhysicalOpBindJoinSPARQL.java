@@ -203,6 +203,11 @@ public class PhysicalOpBindJoinSPARQL extends BaseForPhysicalOpSingleInputJoin
 	}
 
 	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
+		return DuplicateRelatedBehavior.NEUTRAL;
+	}
+
+	@Override
 	public void visit( final PhysicalPlanVisitor visitor ) {
 		visitor.visit(this);
 	}
