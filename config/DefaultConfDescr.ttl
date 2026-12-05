@@ -95,7 +95,14 @@ _:bListOfHeuristics
     ) .
 
 _:bPhysicalOptimizer rdf:type ec:PhysicalOptimizer ;
-    ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.PhysicalOptimizerWithoutOptimization" .
+    ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RuleBasedPhysicalOptimizerImpl" ;
+    ec:constructorArguments ( _:bListOfRewritingRules ) .
+
+_:bListOfRewritingRules
+    ec:elementsTypeName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RewritingRuleForPhysicalOptimization" ;
+    ec:elements (
+        [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.rules.ProjectMerging" ]
+    ) .
 
 _:bLogicalToPhysicalPlanConverter rdf:type ec:LogicalToPhysicalPlanConverter ;
     ec:javaClassName "se.liu.ida.hefquin.engine.queryplan.utils.LogicalToPhysicalPlanConverterImpl" ;
