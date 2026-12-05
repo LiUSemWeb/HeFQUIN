@@ -11,12 +11,14 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - New physical operator for ORDER BY in combination with LIMIT ([#783](https://github.com/LiUSemWeb/HeFQUIN/pull/783), [#788](https://github.com/LiUSemWeb/HeFQUIN/pull/788)). <-- not complete yet
 - New logical plan rewriting rule that redistributes filters across the subplans under joins ([#763](https://github.com/LiUSemWeb/HeFQUIN/pull/763), [#780](https://github.com/LiUSemWeb/HeFQUIN/pull/780)).
 - New logical plan rewriting rule that removes redundant filters ([#781](https://github.com/LiUSemWeb/HeFQUIN/pull/781)).
+- New physical plan rewriting rule that merges stacked project operators ([#792](https://github.com/LiUSemWeb/HeFQUIN/pull/792)).
 - Extend the CLI program for RML processing with options to print the mapping expression that is used ([#797](https://github.com/LiUSemWeb/HeFQUIN/pull/797)).
 - Support for joins in the RML processor ([#785](https://github.com/LiUSemWeb/HeFQUIN/pull/785)). <-- not complete yet
 ### Changed
 - Prevent performance degradation when many threads access the MapDB cache concurrently ([#786](https://github.com/LiUSemWeb/HeFQUIN/pull/786)).
 - Bug fix: remove Jena-renamed variables, which prevents "Bad Request" responses ([#798](https://github.com/LiUSemWeb/HeFQUIN/pull/798), [#804](https://github.com/LiUSemWeb/HeFQUIN/pull/804)).
 - Bug fix: handle queries that have VALUES-SERVICE combinations within UNION branches and subqueries ([#799](https://github.com/LiUSemWeb/HeFQUIN/pull/799), [#801](https://github.com/LiUSemWeb/HeFQUIN/pull/801), [#803](https://github.com/LiUSemWeb/HeFQUIN/pull/803)).
+- Bug fix: projection was lost when converting a (logical) multi-join into a sequence of (physical) bind joins ([#792](https://github.com/LiUSemWeb/HeFQUIN/pull/792)).
 - Avoid printing unnecessary exceptions in CLI ([#795](https://github.com/LiUSemWeb/HeFQUIN/pull/795)).
 ### Planned for Next Release
 - SHACL shapes for the federation description vocabulary ([#537](https://github.com/LiUSemWeb/HeFQUIN/issues/537)).
