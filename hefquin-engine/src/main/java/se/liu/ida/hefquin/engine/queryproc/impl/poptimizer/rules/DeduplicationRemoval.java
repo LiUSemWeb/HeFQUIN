@@ -109,6 +109,11 @@ public class DeduplicationRemoval implements RewritingRuleForPhysicalOptimizatio
 		final PhysicalOperator op = inputPlan.getRootOperator();
 
 		final int numberOfSubPlans = inputPlan.numberOfSubPlans();
+
+		if ( numberOfSubPlans == 0 ) {
+			return ( op.getDuplicateRelatedBehavior() == REMOVAL_GUARANTEED );
+		}
+
 		final ExpectedVariables[] inputVars = new ExpectedVariables[numberOfSubPlans];
 
 		for ( int i = 0; i < numberOfSubPlans; i++ )
