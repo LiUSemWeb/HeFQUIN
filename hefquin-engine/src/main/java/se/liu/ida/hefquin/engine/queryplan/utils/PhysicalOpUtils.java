@@ -119,7 +119,20 @@ public class PhysicalOpUtils
 	 * Checks if the given triple contains any blank nodes.
 	 */
 	public static boolean containsBlankNodes( final Triple triple ) {
-		return triple.getSubject().isBlank() || triple.getPredicate().isBlank() || triple.getObject().isBlank();
+		final Node s = triple.getSubject();
+		final Node p = triple.getPredicate();
+		final Node o = triple.getObject();
+
+		if ( s.isBlank() || p.isBlank() ||o.isBlank() )
+			return false;
+
+		if ( s.isTripleTerm() && containsBlankNodes(s.getTriple()) )
+			return false;
+
+		if ( o.isTripleTerm() && containsBlankNodes(o.getTriple()) )
+			return false;
+
+		return true;
 	}
 
 }
