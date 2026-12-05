@@ -27,7 +27,7 @@ public class PhysicalOpUtils
 	 * A left join can only be {@link DuplicateRelatedBehavior#NEUTRAL}
 	 * if every join variable is guaranteed to be bound in both inputs.
 	 */
-	public static DuplicateRelatedBehavior getDuplicateRelatedBehaviorForLeftOuterJoin( final ExpectedVariables[] inputVars ) {
+	public static DuplicateRelatedBehavior getDuplicateRelatedBehaviorForLeftOuterJoin( final ExpectedVariables leftInputVars, final ExpectedVariables rightInputVars ) {
 		final Set<Var> joinVars = ExpectedVariablesUtils.intersectionOfAllVariables(inputVars);
 		final Set<Var> certainVarsInBothInputs = ExpectedVariablesUtils.intersectionOfCertainVariables(inputVars);
 

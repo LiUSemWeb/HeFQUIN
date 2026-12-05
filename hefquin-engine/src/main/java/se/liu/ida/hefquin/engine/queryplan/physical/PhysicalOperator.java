@@ -50,8 +50,10 @@ public interface PhysicalOperator extends QueryPlanOperator
 	void visit( PhysicalPlanVisitor visitor );
 
 	/**
-	 * Returns the duplicate-related behavior of this operator when its
-	 * {@code mayReduce} flag is set.
+	 * Returns the duplicate-related behavior of this operator when used in
+	 * a plan in which the subplans under the operator (if any) will produce
+	 * solution mappings with the given {@link ExpectedVariables}, and assuming
+	 * that the {@code mayReduce} flag of the operator is set.
 	 */
 	DuplicateRelatedBehavior getDuplicateRelatedBehavior( ExpectedVariables ... inputVars );
 

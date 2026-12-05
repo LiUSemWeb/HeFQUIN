@@ -67,14 +67,14 @@ public class DeduplicationRemoval implements RewritingRuleForPhysicalOptimizatio
 				if ( newSubPlan.isSamePlan(subPlan) )
 					return inputPlan;
 
-				return PhysicalPlanFactory.createPlan(rootOp, null, new PhysicalPlan[] { newSubPlan });
+				return PhysicalPlanFactory.createPlan(rootOp, null, newSubPlan);
 			}
 		}
 		else {
 			// For any other type of root operator, simply apply
 			// this rewriting rule recursively to all of the subplans.
 			final PhysicalPlan[] newSubPlans = new PhysicalPlan[numberOfSubPlans];
-			boolean noChanges = true; // set to false if the heuristic changes any of the subplans
+			boolean noChanges = true; // set to false if the rewriting rule changes any of the subplans
 			for ( int i = 0; i < numberOfSubPlans; i++ ) {
 				final PhysicalPlan oldSubPlan = inputPlan.getSubPlan(i);
 				newSubPlans[i] = apply(oldSubPlan);
