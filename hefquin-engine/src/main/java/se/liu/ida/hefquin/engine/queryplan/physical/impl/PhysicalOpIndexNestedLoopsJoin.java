@@ -131,9 +131,8 @@ public class PhysicalOpIndexNestedLoopsJoin extends BaseForPhysicalOpSingleInput
 	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
 		if ( lop instanceof LogicalOpGPAdd )
 			return DuplicateRelatedBehavior.NEUTRAL;
-
-		if ( lop instanceof LogicalOpGPOptAdd )
-			return PhysicalOpUtils.getDuplicateRelatedBehaviorForLeftOuterJoin(inputVars);
+		else if ( lop instanceof LogicalOpGPOptAdd gpOptAdd )
+			return PhysicalOpUtils.getDuplicateRelatedBehaviorForLeftOuterJoin(inputVars[0], gpOptAdd.getPattern().getExpectedVariables());
 		else
 			throw new IllegalArgumentException("Unsupported type of operator: " + lop.getClass().getName() );
 	}

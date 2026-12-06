@@ -12,6 +12,7 @@ import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpGPAdd;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpGPOptAdd;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOpFactory;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
+import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalOpUtils;
 import se.liu.ida.hefquin.federation.FederationMember;
 import se.liu.ida.hefquin.federation.members.BRTPFServer;
 
@@ -106,7 +107,12 @@ public class PhysicalOpBindJoinBRTPF extends BaseForPhysicalOpSingleInputJoin
 
 	@Override
 	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
-		return DuplicateRelatedBehavior.NEUTRAL;
+		if ( lop instanceof LogicalOpGPAdd gpAdd && gpAdd.containsTriplePatternOnly() )
+			return DuplicateRelatedBehavior.NEUTRAL;
+		else if ( lop instanceof LogicalOpGPOptAdd gpOptAdd && gpOptAdd.containsTriplePatternOnly() )
+			return PhysicalOpUtils.getDuplicateRelatedBehaviorForLeftOuterJoin(inputVars[0], gpOptAdd.getPattern().getExpectedVariables());
+		else
+			throw new IllegalArgumentException("Unsupported type of operator: " + lop.getClass().getName() );
 	}
 
 	@Override

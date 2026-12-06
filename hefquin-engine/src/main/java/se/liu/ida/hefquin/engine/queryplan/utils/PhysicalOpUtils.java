@@ -19,6 +19,7 @@ import se.liu.ida.hefquin.base.query.utils.ExpectedVariablesUtils;
 import se.liu.ida.hefquin.base.query.utils.QueryPatternUtils;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOperator.DuplicateRelatedBehavior;
 import se.liu.ida.hefquin.federation.access.SPARQLRequest;
+import se.liu.ida.hefquin.jenaext.graph.TripleUtils;
 
 public class PhysicalOpUtils
 {
@@ -28,8 +29,8 @@ public class PhysicalOpUtils
 	 * if every join variable is guaranteed to be bound in both inputs.
 	 */
 	public static DuplicateRelatedBehavior getDuplicateRelatedBehaviorForLeftOuterJoin( final ExpectedVariables leftInputVars, final ExpectedVariables rightInputVars ) {
-		final Set<Var> joinVars = ExpectedVariablesUtils.intersectionOfAllVariables(inputVars);
-		final Set<Var> certainVarsInBothInputs = ExpectedVariablesUtils.intersectionOfCertainVariables(inputVars);
+		final Set<Var> joinVars = ExpectedVariablesUtils.intersectionOfAllVariables(leftInputVars, rightInputVars);
+		final Set<Var> certainVarsInBothInputs = ExpectedVariablesUtils.intersectionOfCertainVariables(leftInputVars, rightInputVars);
 
 		if ( certainVarsInBothInputs.containsAll(joinVars) ) {
 			return DuplicateRelatedBehavior.NEUTRAL;
@@ -41,7 +42,7 @@ public class PhysicalOpUtils
 	/**
 	 * Returns the duplicate-related behavior of the given SPARQL request.
 	 * <p>
-	 * Returns {@link DuplicateRelatedBehavior#NEUTRAL} if:
+	 * Returns {@link DuplicateRelatedBehavior#REMOVAL_GUARANTEED} if:
 	 * <ul>
 	 *   <li>The request requires distinct results, or</li>
 	 *   <li>The query pattern is a basic graph pattern without blank nodes
@@ -51,10 +52,10 @@ public class PhysicalOpUtils
 	 */
 	public static DuplicateRelatedBehavior getSPARQLRequestDuplicateRelatedBehavior( final SPARQLRequest req ) {
 		if ( req.getDistinctRequired() )
-			return DuplicateRelatedBehavior.NEUTRAL;
+			return DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
 
 		if ( req.getProjectionVars() == null && isDuplicateFreePattern(req.getQueryPattern()) )
-			return DuplicateRelatedBehavior.NEUTRAL;
+			return DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
 
 		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 	}
@@ -66,9 +67,12 @@ public class PhysicalOpUtils
 	 * converted to Jena elements and checked by {@link #isDuplicateFreeElement(Element)}.
 	 */
 	protected static boolean isDuplicateFreePattern( final SPARQLGraphPattern pattern ) {
-		if ( pattern instanceof BGP bgp ) {
+		if ( pattern instanceof TriplePattern tp ) {
+			return ! TripleUtils.containsBlankNodes(tp.asJenaTriple());
+		}
+		else if ( pattern instanceof BGP bgp ) {
 			for ( final TriplePattern tp : bgp.getTriplePatterns() ) {
-				if ( containsBlankNodes(tp.asJenaTriple()) )
+				if ( TripleUtils.containsBlankNodes(tp.asJenaTriple()) )
 					return false;
 			}
 			return true;
@@ -98,7 +102,7 @@ public class PhysicalOpUtils
 
 		if ( element instanceof ElementTriplesBlock block ) {
 			for ( final Triple t : block.getPattern().getList() ) {
-				if ( containsBlankNodes(t) )
+				if ( TripleUtils.containsBlankNodes(t) )
 					return false;
 			}
 			return true;
@@ -106,33 +110,15 @@ public class PhysicalOpUtils
 
 		if ( element instanceof ElementPathBlock block ) {
 			for ( final TriplePath tp : block.getPattern().getList() ) {
-				if ( ! tp.isTriple() || containsBlankNodes(tp.asTriple()) )
+				if ( tp.isTriple() && TripleUtils.containsBlankNodes(tp.asTriple()) )
+					return false;
+				if ( TripleUtils.containsBlankNodes(tp.getSubject()) || TripleUtils.containsBlankNodes(tp.getObject()) )
 					return false;
 			}
 			return true;
 		}
 
 		return false;
-	}
-
-	/**
-	 * Checks if the given triple contains any blank nodes.
-	 */
-	public static boolean containsBlankNodes( final Triple triple ) {
-		final Node s = triple.getSubject();
-		final Node p = triple.getPredicate();
-		final Node o = triple.getObject();
-
-		if ( s.isBlank() || p.isBlank() ||o.isBlank() )
-			return false;
-
-		if ( s.isTripleTerm() && containsBlankNodes(s.getTriple()) )
-			return false;
-
-		if ( o.isTripleTerm() && containsBlankNodes(o.getTriple()) )
-			return false;
-
-		return true;
 	}
 
 }

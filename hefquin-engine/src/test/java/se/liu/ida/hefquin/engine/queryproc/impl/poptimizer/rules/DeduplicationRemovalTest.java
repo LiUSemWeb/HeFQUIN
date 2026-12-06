@@ -31,6 +31,7 @@ import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpRequest;
 import se.liu.ida.hefquin.engine.queryplan.physical.NullaryPhysicalOp;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlan;
 import se.liu.ida.hefquin.engine.queryplan.physical.UnaryPhysicalOp;
+import se.liu.ida.hefquin.engine.queryplan.physical.impl.PhysicalOpBinaryUnion;
 import se.liu.ida.hefquin.engine.queryplan.physical.impl.PhysicalOpDuplicateRemoval;
 import se.liu.ida.hefquin.engine.queryplan.physical.impl.PhysicalOpFilter;
 import se.liu.ida.hefquin.engine.queryplan.physical.impl.PhysicalOpFixedSolMap;
@@ -309,6 +310,96 @@ public class DeduplicationRemovalTest extends EngineTestBase
 		assertTrue( subPlan.getRootOperator() instanceof PhysicalOpHashJoin2 );
 		assertTrue( subPlan.getSubPlan(0).getRootOperator() instanceof PhysicalOpRequest );
 		assertTrue( subPlan.getSubPlan(1).getRootOperator() instanceof PhysicalOpRequest );
+	}
+
+	@Test
+	public void keepDedupThroughUnionWithOverlappingVariables() {
+		// The deduplication operator is kept because the union may
+		// introduce duplicates when the two inputs have overlapping variables.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+		final Var v2 = Var.alloc("v2");
+		final Var v3 = Var.alloc("v3");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, v2, v3);
+		final TriplePattern tp2 = new TriplePatternImpl(v1, v2, v3);
+
+		final LogicalOpRequest<?,?> reqOp1 = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exA.org"),
+			false,
+			new SPARQLRequestImpl(tp1) );
+		final NullaryPhysicalOp physicalOpRequest1 = PhysicalOpRequest.getFactory().create(reqOp1);
+		final PhysicalPlan reqPlan1 = PhysicalPlanFactory.createPlan(physicalOpRequest1);
+
+		final LogicalOpRequest<?,?> reqOp2 = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exB.org"),
+			false,
+			new SPARQLRequestImpl(tp2) );
+		final NullaryPhysicalOp physicalOpRequest2 = PhysicalOpRequest.getFactory().create(reqOp2);
+		final PhysicalPlan reqPlan2 = PhysicalPlanFactory.createPlan(physicalOpRequest2);
+
+		final PhysicalOpBinaryUnion physicalOpUnion = PhysicalOpBinaryUnion.getInstance();
+		final PhysicalPlan physicalUnionPlan = PhysicalPlanFactory.createPlan(physicalOpUnion, reqPlan1, reqPlan2);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan physicalDedupPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalUnionPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(physicalDedupPlan);
+
+		// check
+		assertTrue( result.getRootOperator() instanceof PhysicalOpDuplicateRemoval );
+
+		final PhysicalPlan subPlan = result.getSubPlan(0);
+		assertTrue( subPlan.getRootOperator() instanceof PhysicalOpBinaryUnion );
+		assertTrue( subPlan.getSubPlan(0).getRootOperator() instanceof PhysicalOpRequest );
+		assertTrue( subPlan.getSubPlan(1).getRootOperator() instanceof PhysicalOpRequest );
+	}
+
+	@Test
+	public void removeDedupThroughUnionWithExclusiveCertainVariable() {
+		// The deduplication operator is removed because one input has a
+		// certain variable that is not present in the other input, preventing
+		// duplicates across the two inputs.
+
+		// set up
+		final Var v1 = Var.alloc("v1");
+		final Var v2 = Var.alloc("v2");
+		final Var v3 = Var.alloc("v3");
+
+		final TriplePattern tp1 = new TriplePatternImpl(v1, v2, v3);
+		final TriplePattern tp2 = new TriplePatternImpl(v1, v2, v1);
+
+		final LogicalOpRequest<?,?> reqOp1 = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exA.org"),
+			false,
+			new SPARQLRequestImpl(tp1) );
+		final NullaryPhysicalOp physicalOpRequest1 = PhysicalOpRequest.getFactory().create(reqOp1);
+		final PhysicalPlan reqPlan1 = PhysicalPlanFactory.createPlan(physicalOpRequest1);
+
+		final LogicalOpRequest<?,?> reqOp2 = new LogicalOpRequest<>(
+			new SPARQLEndpointForTest("http://exB.org"),
+			false,
+			new SPARQLRequestImpl(tp2) );
+		final NullaryPhysicalOp physicalOpRequest2 = PhysicalOpRequest.getFactory().create(reqOp2);
+		final PhysicalPlan reqPlan2 = PhysicalPlanFactory.createPlan(physicalOpRequest2);
+
+		final PhysicalOpBinaryUnion physicalOpUnion = PhysicalOpBinaryUnion.getInstance();
+		final PhysicalPlan physicalUnionPlan = PhysicalPlanFactory.createPlan(
+			physicalOpUnion, reqPlan1, reqPlan2);
+
+		final PhysicalOpDuplicateRemoval physicalOpDedup = PhysicalOpDuplicateRemoval.getInstance();
+		final PhysicalPlan physicalDedupPlan = PhysicalPlanFactory.createPlan(physicalOpDedup, physicalUnionPlan);
+
+		// test
+		final PhysicalPlan result = new DeduplicationRemoval().apply(physicalDedupPlan);
+
+		// check
+		assertTrue( result.getRootOperator() instanceof PhysicalOpBinaryUnion );
+
+		assertTrue( result.getSubPlan(0).getRootOperator() instanceof PhysicalOpRequest );
+		assertTrue( result.getSubPlan(1).getRootOperator() instanceof PhysicalOpRequest );
 	}
 
 	@Test

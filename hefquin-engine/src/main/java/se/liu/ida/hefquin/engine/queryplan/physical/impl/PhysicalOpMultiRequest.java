@@ -14,9 +14,7 @@ import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOpFactory;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
 import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalOpUtils;
 import se.liu.ida.hefquin.federation.FederationMember;
-import se.liu.ida.hefquin.federation.access.SPARQLRequest;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
-import se.liu.ida.hefquin.federation.members.WrappedRESTEndpoint;
 
 /**
  * A physical operator that is meant to be used for the logical operator
@@ -63,17 +61,16 @@ public class PhysicalOpMultiRequest implements NullaryPhysicalOpForLogicalOp
 		visitor.visit(this);
 	}
 
-
 	@Override
 	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables... inputVars ) {
 		final Set<FederationMember> fm = lop.getFederationMembers();
-		final SPARQLRequest req = lop.getRequest();
 
-		if ( fm instanceof SPARQLEndpoint || fm instanceof WrappedRESTEndpoint ) {
-			return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(req);
+		for ( final FederationMember m : fm ) {
+			if ( ! (m instanceof SPARQLEndpoint) )
+				return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 		}
 
-		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+		return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(lop.getRequest());
 	}
 
 	@Override

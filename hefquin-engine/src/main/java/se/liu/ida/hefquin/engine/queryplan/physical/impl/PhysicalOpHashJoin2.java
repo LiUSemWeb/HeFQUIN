@@ -68,10 +68,12 @@ public class PhysicalOpHashJoin2 extends BaseForPhysicalOpBinaryJoin
 
 	@Override
 	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
+		assert inputVars.length == 2;
+
 		if ( ! useOuterJoinSemantics )
 			return DuplicateRelatedBehavior.NEUTRAL;
 
-		return PhysicalOpUtils.getDuplicateRelatedBehaviorForLeftOuterJoin( inputVars );
+		return PhysicalOpUtils.getDuplicateRelatedBehaviorForLeftOuterJoin(inputVars[0], inputVars[1]);
 	}
 
 	@Override

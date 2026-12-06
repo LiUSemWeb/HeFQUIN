@@ -67,7 +67,7 @@ public class DeduplicationRemoval implements RewritingRuleForPhysicalOptimizatio
 				if ( newSubPlan.isSamePlan(subPlan) )
 					return inputPlan;
 
-				return PhysicalPlanFactory.createPlan(rootOp, null, newSubPlan);
+				return PhysicalPlanFactory.createPlan(rootOp, newSubPlan);
 			}
 		}
 		else {
@@ -86,7 +86,7 @@ public class DeduplicationRemoval implements RewritingRuleForPhysicalOptimizatio
 			if ( noChanges )
 				return inputPlan;
 
-			return PhysicalPlanFactory.createPlan(rootOp, null, newSubPlans);
+			return PhysicalPlanFactory.createPlan(rootOp, newSubPlans);
 		}
 	}
 
@@ -111,7 +111,7 @@ public class DeduplicationRemoval implements RewritingRuleForPhysicalOptimizatio
 		final int numberOfSubPlans = inputPlan.numberOfSubPlans();
 
 		if ( numberOfSubPlans == 0 ) {
-			return ( op.getDuplicateRelatedBehavior() == REMOVAL_GUARANTEED );
+			return ( op.getDuplicateRelatedBehavior() == DuplicateRelatedBehavior.REMOVAL_GUARANTEED );
 		}
 
 		final ExpectedVariables[] inputVars = new ExpectedVariables[numberOfSubPlans];

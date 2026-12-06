@@ -23,6 +23,7 @@ import se.liu.ida.hefquin.federation.members.BRTPFServer;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 import se.liu.ida.hefquin.federation.members.TPFServer;
 import se.liu.ida.hefquin.federation.members.WrappedRESTEndpoint;
+import se.liu.ida.hefquin.jenaext.graph.TripleUtils;
 
 /**
  * A physical operator that performs a request at a federation member
@@ -94,19 +95,21 @@ public class PhysicalOpRequest<ReqType extends DataRetrievalRequest,
 
 		if ( fm instanceof TPFServer ) {
 			if ( req instanceof TriplePatternRequest triplePatternReq )
-				return PhysicalOpUtils.containsBlankNodes(triplePatternReq.getQueryPattern().asJenaTriple()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.NEUTRAL;
+				return TripleUtils.containsBlankNodes(triplePatternReq.getQueryPattern().asJenaTriple()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
 		}
 		else if ( fm instanceof BRTPFServer ) {
 			if ( req instanceof TriplePatternRequest triplePatternReq )
-				return PhysicalOpUtils.containsBlankNodes(triplePatternReq.getQueryPattern().asJenaTriple()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.NEUTRAL;
+				return TripleUtils.containsBlankNodes(triplePatternReq.getQueryPattern().asJenaTriple()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
 			if ( req instanceof BindingsRestrictedTriplePatternRequest )
 				return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 		}
-		else if ( fm instanceof SPARQLEndpoint || fm instanceof WrappedRESTEndpoint ) {
+		else if ( fm instanceof SPARQLEndpoint ) {
 			if ( req instanceof SPARQLRequest sparqlReq ) {
 				return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(sparqlReq);
 			}
 		}
+		else if ( fm instanceof WrappedRESTEndpoint )
+			return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 
 		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 	}
