@@ -41,6 +41,7 @@ se.liu.ida.hefquin.engine.queryproc.impl.planning
 se.liu.ida.hefquin.engine.queryproc.impl.poptimizer
 se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.cardinality
 se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.costmodel
+se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.rules
 se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.simple
 se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.utils
 se.liu.ida.hefquin.engine.queryproc.impl.srcsel
