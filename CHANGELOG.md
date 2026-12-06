@@ -17,7 +17,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Changed
 - Prevent performance degradation when many threads access the MapDB cache concurrently ([#786](https://github.com/LiUSemWeb/HeFQUIN/pull/786)).
 - Bug fix: remove Jena-renamed variables, which prevents "Bad Request" responses ([#798](https://github.com/LiUSemWeb/HeFQUIN/pull/798), [#804](https://github.com/LiUSemWeb/HeFQUIN/pull/804)).
-- Bug fix: handle queries that have VALUES-SERVICE combinations within UNION branches and subqueries ([#799](https://github.com/LiUSemWeb/HeFQUIN/pull/799), [#801](https://github.com/LiUSemWeb/HeFQUIN/pull/801), [#803](https://github.com/LiUSemWeb/HeFQUIN/pull/803)).
+- Bug fix: handle queries that have VALUES-SERVICE combinations within UNION branches, OPTIONAL branches, and subqueries ([#799](https://github.com/LiUSemWeb/HeFQUIN/pull/799), [#801](https://github.com/LiUSemWeb/HeFQUIN/pull/801), [#803](https://github.com/LiUSemWeb/HeFQUIN/pull/803), [9d8057d](https://github.com/LiUSemWeb/HeFQUIN/commit/9d8057d2f00596b260b95f735733d0265fef273e)).
 - Bug fix: projection was lost when converting a (logical) multi-join into a sequence of (physical) bind joins ([#792](https://github.com/LiUSemWeb/HeFQUIN/pull/792)).
 - Avoid printing unnecessary exceptions in CLI ([#795](https://github.com/LiUSemWeb/HeFQUIN/pull/795)).
 ### Planned for Next Release
