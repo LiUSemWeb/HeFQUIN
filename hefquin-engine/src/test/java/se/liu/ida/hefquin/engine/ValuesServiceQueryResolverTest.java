@@ -392,6 +392,43 @@ public class ValuesServiceQueryResolverTest
 	}
 
 	@Test
+	public void testOptionalWithValuesServiceCombination() throws UnsupportedQueryException, IllegalQueryException {
+		final String qStr =
+				  "SELECT * WHERE {"
+				+ " {"
+				+ "   VALUES ?s1 { <http://example1.org> }"
+				+ "   SERVICE ?s1 { ?x a ?y }"
+				+ " }"
+				+ " OPTIONAL"
+				+ " {"
+				+ "   VALUES ?s2 { <http://example2.org> }"
+				+ "   SERVICE ?s2 { ?z a ?y }"
+				+ " }"
+				+ "}";
+		final Query q = QueryFactory.create(qStr);
+		ValuesServiceQueryResolver.expandValuesPlusServicePattern(q);
+
+		final String expectedQueryString =
+				  "SELECT * WHERE {"
+				+ " {"
+				+ "   SERVICE <http://example1.org> { ?x a ?y }"
+				+ "   BIND( <http://example1.org> AS ?s1 )"
+				+ " }"
+				+ " OPTIONAL"
+				+ " {"
+				+ "   SERVICE <http://example2.org> { ?z a ?y }"
+				+ "   BIND( <http://example2.org> AS ?s2 )"
+				+ " }"
+				+ "}";
+		final Element expectedPattern = QueryFactory.create(expectedQueryString).getQueryPattern();
+
+//System.out.println("q.getQueryPattern(): " + q.getQueryPattern().toString() );
+//System.out.println("expectedPattern: " + expectedPattern.toString() );
+
+		assertTrue( q.getQueryPattern().equals(expectedPattern) );
+	}
+
+	@Test
 	public void testSingletonSubQueryWithValuesServiceCombination() throws UnsupportedQueryException, IllegalQueryException {
 		final String qStr =
 				  "SELECT ?x WHERE {"
