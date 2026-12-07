@@ -102,6 +102,7 @@ _:bListOfRewritingRules
     ec:elementsTypeName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RewritingRuleForPhysicalOptimization" ;
     ec:elements (
         [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.rules.ProjectMerging" ]
+        [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.rules.DeduplicationRemoval" ]
     ) .
 
 _:bLogicalToPhysicalPlanConverter rdf:type ec:LogicalToPhysicalPlanConverter ;

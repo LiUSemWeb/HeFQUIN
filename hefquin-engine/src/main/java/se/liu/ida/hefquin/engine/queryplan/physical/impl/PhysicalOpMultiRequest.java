@@ -1,5 +1,7 @@
 package se.liu.ida.hefquin.engine.queryplan.physical.impl;
 
+import java.util.Set;
+
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.engine.queryplan.executable.NullaryExecutableOp;
 import se.liu.ida.hefquin.engine.queryplan.executable.impl.ops.ExecOpMultiRequest;
@@ -10,6 +12,10 @@ import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpMultiRequest;
 import se.liu.ida.hefquin.engine.queryplan.physical.NullaryPhysicalOpForLogicalOp;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOpFactory;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
+import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalOpUtils;
+import se.liu.ida.hefquin.federation.FederationMember;
+import se.liu.ida.hefquin.federation.access.SPARQLRequest;
+import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 
 /**
  * A physical operator that is meant to be used for the logical operator
@@ -57,6 +63,20 @@ public class PhysicalOpMultiRequest implements NullaryPhysicalOpForLogicalOp
 	}
 
 	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables... inputVars ) {
+		final Set<FederationMember> fms = lop.getFederationMembers();
+		final SPARQLRequest req = lop.getRequest();
+
+		if ( fms.stream().allMatch(m -> m instanceof SPARQLEndpoint) )
+			return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(req);
+
+		if ( req.getProjectionVars() == null && PhysicalOpUtils.isDuplicateFreePattern(req.getQueryPattern()) )
+			return DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
+
+		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+	}
+
+	@Override
 	public boolean equals( final Object o ) {
 		if ( o == this ) return true;
 
@@ -90,5 +110,7 @@ public class PhysicalOpMultiRequest implements NullaryPhysicalOpForLogicalOp
 			throw new UnsupportedOperationException( "Unsupported type of logical operator: " + lop.getClass().getName() + "." );
 		}
 	}
+
+
 
 }

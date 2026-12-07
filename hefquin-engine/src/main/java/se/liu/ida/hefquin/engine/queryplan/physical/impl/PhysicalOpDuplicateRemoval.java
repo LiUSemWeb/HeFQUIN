@@ -74,4 +74,9 @@ public class PhysicalOpDuplicateRemoval implements UnaryPhysicalOpForLogicalOp
 
 		return singleton;
 	}
+
+	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
+		return DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
+	}
 }
