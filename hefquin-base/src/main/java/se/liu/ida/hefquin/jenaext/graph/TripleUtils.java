@@ -51,8 +51,8 @@ public class TripleUtils
 
 
 	/**
-	 * Checks whether the given node is a blank node or a triple term
-	 * that recursively contains a blank node.
+	 * Returns {@code true} if the given node is a blank node or a triple
+	 * (or triple pattern) that recursively contains a blank node.
 	 */
 	public static boolean containsBlankNodes( final Node node ) {
 		if ( node.isBlank() )
@@ -62,8 +62,8 @@ public class TripleUtils
 	}
 
 	/**
-	 * Checks whether the given triple contains a blank node in its subject,
-	 * predicate, or object, including within nested triple terms.
+	 * Returns {@code true} if the given triple (or triple pattern) contains a blank node,
+	 * considering also nested triples / triple patterns (as are possible as of SPARQL 1.2).
 	 */
 	public static boolean containsBlankNodes( final Triple triple ) {
 		final Node s = triple.getSubject();
