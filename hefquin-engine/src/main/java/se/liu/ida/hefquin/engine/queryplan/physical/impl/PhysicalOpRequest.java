@@ -108,8 +108,12 @@ public class PhysicalOpRequest<ReqType extends DataRetrievalRequest,
 				return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(sparqlReq);
 			}
 		}
-		else if ( fm instanceof WrappedRESTEndpoint )
-			return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+		else if ( fm instanceof WrappedRESTEndpoint
+		       && req instanceof SPARQLRequest sparqlReq
+		       && sparqlReq.getProjectionVars() == null
+		       && PhysicalOpUtils.isDuplicateFreePattern(sparqlReq.getQueryPattern()) ) {
+			return DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
+		}
 
 		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 	}

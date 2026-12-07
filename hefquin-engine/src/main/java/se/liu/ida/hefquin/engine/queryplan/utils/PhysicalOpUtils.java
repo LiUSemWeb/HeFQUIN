@@ -66,7 +66,7 @@ public class PhysicalOpUtils
 	 * none of its triple patterns contain blank nodes. Other graph patterns are
 	 * converted to Jena elements and checked by {@link #isDuplicateFreeElement(Element)}.
 	 */
-	protected static boolean isDuplicateFreePattern( final SPARQLGraphPattern pattern ) {
+	public static boolean isDuplicateFreePattern( final SPARQLGraphPattern pattern ) {
 		if ( pattern instanceof TriplePattern tp ) {
 			return ! TripleUtils.containsBlankNodes(tp.asJenaTriple());
 		}

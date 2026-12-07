@@ -14,6 +14,7 @@ import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOpFactory;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
 import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalOpUtils;
 import se.liu.ida.hefquin.federation.FederationMember;
+import se.liu.ida.hefquin.federation.access.SPARQLRequest;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 
 /**
@@ -63,14 +64,16 @@ public class PhysicalOpMultiRequest implements NullaryPhysicalOpForLogicalOp
 
 	@Override
 	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables... inputVars ) {
-		final Set<FederationMember> fm = lop.getFederationMembers();
+		final Set<FederationMember> fms = lop.getFederationMembers();
+		final SPARQLRequest req = lop.getRequest();
 
-		for ( final FederationMember m : fm ) {
-			if ( ! (m instanceof SPARQLEndpoint) )
-				return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
-		}
+		if ( fms.stream().allMatch(m -> m instanceof SPARQLEndpoint) )
+			return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(req);
 
-		return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(lop.getRequest());
+		if ( req.getProjectionVars() == null && PhysicalOpUtils.isDuplicateFreePattern(req.getQueryPattern()) )
+			return DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
+
+		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 	}
 
 	@Override
