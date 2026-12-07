@@ -12,7 +12,7 @@ PREFIX ex:     <http://example.org/>
               ec:javaClassName "se.liu.ida.hefquin.federation.access.impl.AsyncFederationAccessManagerImpl" ;
               ec:constructorArguments (
                 ec:value:ExecServiceForFedAccess
-                10  # defaultParallelRequestLimitPerServer
+                50  # defaultParallelRequestLimitPerServer
                 [ ec:argumentTypeName "se.liu.ida.hefquin.federation.access.impl.reqproc.SPARQLRequestProcessor" ;
                   ec:javaClassName "se.liu.ida.hefquin.federation.access.impl.reqproc.SPARQLRequestProcessorImpl" ]
                 [ ec:argumentTypeName "se.liu.ida.hefquin.federation.access.impl.reqproc.TPFRequestProcessor" ;
@@ -84,7 +84,7 @@ _:b2 ec:sourcePlanner
      ] ;
      ec:physicalOptimizer [
                 ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RuleBasedPhysicalOptimizerImpl" ;
-                ec:constructorArguments ( _:bListOfRewritingRulesForPhysicalOptimization )
+                ec:constructorArguments ( _:bListOfRewritingRules )
                 # _:bNoPhysOptimizer .
                 #_:bCostBasedGreedyOptimizer .
                 #_:bCardBasedGreedyOptimizer .
@@ -120,9 +120,10 @@ _:bListOfHeuristics
         [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.loptimizer.heuristics.RemovePairsOfG2lAndL2g" ]
     ) .
 
-_:bListOfRewritingRulesForPhysicalOptimization
+_:bListOfRewritingRules
     ec:elementsTypeName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.RewritingRuleForPhysicalOptimization" ;
     ec:elements (
+        [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.rules.ProjectMerging" ]
         [ ec:javaClassName "se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.rules.DeduplicationRemoval" ]
     ) .
 

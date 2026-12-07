@@ -13,11 +13,14 @@ import org.apache.jena.query.Query;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.engine.binding.BindingLib;
+import org.apache.jena.sparql.expr.ExprTransform;
+import org.apache.jena.sparql.expr.ExprTransformCopy;
 import org.apache.jena.sparql.expr.NodeValue;
 import org.apache.jena.sparql.syntax.Element;
 import org.apache.jena.sparql.syntax.ElementBind;
 import org.apache.jena.sparql.syntax.ElementData;
 import org.apache.jena.sparql.syntax.ElementGroup;
+import org.apache.jena.sparql.syntax.ElementOptional;
 import org.apache.jena.sparql.syntax.ElementService;
 import org.apache.jena.sparql.syntax.ElementSubQuery;
 import org.apache.jena.sparql.syntax.ElementUnion;
@@ -162,6 +165,11 @@ public class ValuesServiceQueryResolver
 	// which should be done only for testing/evaluation purposes.
 	protected static final boolean useMultiRequestOperators = true;
 
+	protected static final ElementTransform elmtTransformCleanGroups = new ExtendedElementTransformCleanGroupsOfOne();
+
+	// Needed to avoid a NullPointerException somewhere within Jena.
+	protected static final ExprTransform exprTransformCopy = new ExprTransformCopy();
+
 	/**
 	 * If the WHERE clause of the given query is of a form that should be
 	 * rewritten, then this method replaces the WHERE clause of the query
@@ -180,24 +188,17 @@ public class ValuesServiceQueryResolver
 	{
 		final Element elmt = q.getQueryPattern();
 
-		// Special case: if the query pattern is nothing but a sub-query,
-		// i.e., SELECT .. WHERE { SELECT .. WHERE { .. } }, then we apply
-		// the rewriting within that sub-query.
-		if ( elmt instanceof ElementSubQuery sqElmt ) {
-			expandValuesPlusServicePattern( sqElmt.getQuery() );
-			return;
-		}
-
-		// Except for the special case above, we are not expecting the
-		// query pattern to be anything else than a group graph pattern.
-		if ( ! (elmt instanceof ElementGroup) ) {
+		// We are not expecting the query pattern to be anything else than
+		// a group graph pattern, a union pattern, or a subquery.
+		if (    ! (elmt instanceof ElementGroup)
+		     && ! (elmt instanceof ElementUnion)
+		     && ! (elmt instanceof ElementSubQuery) )
 			throw new UnsupportedOperationException("Unsupported type of query pattern: " + elmt.getClass().getName() );
-		}
 
 		// Attempt to rewrite the query pattern.
 		final Element resultingElmt;
 		try {
-			resultingElmt = expandValuesPlusServicePattern( (ElementGroup) elmt );
+			resultingElmt = expandValuesPlusServicePattern(elmt);
 		}
 		catch ( final MyUnsupportedQueryException e ) {
 			throw new UnsupportedQueryException( q, e.getMessage(), e );
@@ -206,14 +207,73 @@ public class ValuesServiceQueryResolver
 			throw new IllegalQueryException( q, e.getMessage(), e );
 		}
 
-		// If the query pattern did not change, there is nothing more
-		// to do here (i.e., the given query can remain as is).
-		if ( resultingElmt == elmt )
-			return;
-
-		// Otherwise, change the query pattern of the given query to
-		// be the new, rewritten one.
+		// Change the query pattern of the given query to the rewritten one.
 		q.setQueryPattern(resultingElmt);
+	}
+
+	protected static Element expandValuesPlusServicePattern( final Element elmt )
+			throws MyUnsupportedQueryException, MyIllegalQueryException
+	{
+		if ( elmt instanceof ElementGroup eg )
+			return expandValuesPlusServicePattern(eg);
+
+		if ( elmt instanceof ElementUnion eu )
+			return expandValuesPlusServicePattern(eu);
+
+		if ( elmt instanceof ElementSubQuery sq )
+			return expandValuesPlusServicePattern(sq);
+
+		if ( elmt instanceof ElementOptional eo )
+			return expandValuesPlusServicePattern(eo);
+
+		// TODO: Expand the algorithm.
+		// We may have combinations of VALUES & SERVICE also within some
+		// sub-pattern (e.g., within an OPTIONAL).
+
+		return elmt;
+	}
+
+	protected static ElementOptional expandValuesPlusServicePattern( final ElementOptional eo )
+			throws MyUnsupportedQueryException, MyIllegalQueryException
+	{
+		final Element newOpt = expandValuesPlusServicePattern( eo.getOptionalElement() );
+
+		if ( eo.getOptionalElement().equals(newOpt) )
+			return eo;
+		else
+			return new ElementOptional(newOpt);
+	}
+
+	protected static ElementSubQuery expandValuesPlusServicePattern( final ElementSubQuery sq )
+			throws MyUnsupportedQueryException, MyIllegalQueryException
+	{
+		try {
+			expandValuesPlusServicePattern( sq.getQuery() );
+		}
+		catch ( final UnsupportedQueryException e ) {
+			throw new MyUnsupportedQueryException( e.getMessage() );
+		}
+		catch ( final IllegalQueryException e ) {
+			throw new MyIllegalQueryException( e.getMessage() );
+		}
+
+		return sq;
+	}
+
+	protected static ElementUnion expandValuesPlusServicePattern( final ElementUnion eu )
+			throws MyUnsupportedQueryException, MyIllegalQueryException
+	{
+		final ElementUnion result = new ElementUnion();
+
+		// Populate the new ElementUnion while keeping track of changes.
+		boolean changed = false;
+		for ( final Element elmt : eu.getElements() ) {
+			final Element elmt2 = expandValuesPlusServicePattern(elmt);
+			result.addElement(elmt2);
+			if ( ! elmt.equals(elmt2) ) changed = true;
+		}
+
+		return changed ? result : eu;
 	}
 
 	/**
@@ -233,20 +293,26 @@ public class ValuesServiceQueryResolver
 	protected static Element expandValuesPlusServicePattern( final ElementGroup eg )
 			throws MyUnsupportedQueryException, MyIllegalQueryException
 	{
-		// If the query pattern does not have at least two elements, there
-		// is nothing to do here (because we need at least a VALUES clause
-		// and a SERVICE clause to do something).
-		if ( eg.size() < 2 )
-			return eg;
+		// First, recurse into every element of the group pattern.
+		final ElementGroup egTmp = new ElementGroup();
+		boolean changes = false;
+		for ( final Element elmt : eg.getElements() ) {
+			final Element elmt2 = expandValuesPlusServicePattern(elmt);
+			egTmp.addElement(elmt2);
+			if ( ! elmt.equals(elmt2) ) changes = true;
+		}
 
-		// Rewrite the elements of the query pattern.
-		final List<Element> newElmts = expandValuesPlusServicePattern( eg.getElements() );
+		final ElementGroup egNew = changes ? egTmp : eg;
 
-		// If the attempt to rewrite the elements of the query
-		// pattern did not result in any change (as indicated
-		// by a null value), there is nothing to be done here.
-		if ( newElmts == null )
-			return eg;
+		// Now, rewrite the group pattern itself.
+		final List<Element> newElmts = expandValuesPlusServicePattern( egNew.getElements() );
+
+		// If the attempt to rewrite the group pattern itself did not
+		// result in any change (as indicated by a null value), there
+		// is nothing more to be done here.
+		if ( newElmts == null ) {
+			return egNew;
+		}
 
 		// Safety check.
 		assert newElmts.size() > 0;
@@ -270,8 +336,12 @@ public class ValuesServiceQueryResolver
 		}
 
 		// Finally, clean up groups of one in the new query pattern (if any).
-		final ElementTransform t = new ExtendedElementTransformCleanGroupsOfOne();
-		final Element cleanedUpResult = ElementTransformer.transform(result, t);
+		// Notice that 'exprTransformCopy' does not really do anything, but
+		// it needs to be given to avoid a NullPointerException somewhere
+		// within Jena.
+		final Element cleanedUpResult = ElementTransformer.transform( result,
+		                                                              elmtTransformCleanGroups,
+		                                                              exprTransformCopy );
 		return cleanedUpResult;
 	}
 
@@ -641,7 +711,7 @@ public class ValuesServiceQueryResolver
 		for ( int i = startPos; i <= endPos; i++ ) {
 			// Apply the transformer to the current query element.
 			final Element eOld = elmts.get(i);
-			final Element eNew = ElementTransformer.transform(eOld, transform);
+			final Element eNew = ElementTransformer.transform(eOld, transform, exprTransformCopy);
 
 			// If the new element is the empty group graph pattern, then the
 			// transformer handled the special case of a SERVICE clause whose
