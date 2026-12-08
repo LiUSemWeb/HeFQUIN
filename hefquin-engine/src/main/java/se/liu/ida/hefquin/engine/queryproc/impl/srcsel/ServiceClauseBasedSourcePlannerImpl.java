@@ -1,23 +1,29 @@
 package se.liu.ida.hefquin.engine.queryproc.impl.srcsel;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.query.QueryExecution;
 import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.algebra.op.*;
 import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.binding.Binding;
+import org.apache.jena.sparql.exec.http.QueryExecutionHTTPBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import se.liu.ida.hefquin.base.data.SolutionMapping;
 import se.liu.ida.hefquin.base.data.impl.SolutionMappingImpl;
+import se.liu.ida.hefquin.base.net.http.HttpClientProvider;
 import se.liu.ida.hefquin.base.query.BGP;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
 import se.liu.ida.hefquin.base.query.TriplePattern;
@@ -25,6 +31,7 @@ import se.liu.ida.hefquin.base.query.impl.BGPImpl;
 import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl2;
 import se.liu.ida.hefquin.base.query.impl.TriplePatternImpl;
 import se.liu.ida.hefquin.base.utils.Pair;
+import se.liu.ida.hefquin.base.utils.URIUtils;
 import se.liu.ida.hefquin.engine.queryplan.logical.LogicalOperator;
 import se.liu.ida.hefquin.engine.queryplan.logical.LogicalPlan;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.*;
@@ -41,6 +48,7 @@ import se.liu.ida.hefquin.federation.access.impl.req.SPARQLRequestImpl;
 import se.liu.ida.hefquin.federation.access.impl.req.TriplePatternRequestImpl;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 import se.liu.ida.hefquin.federation.members.WrappedRESTEndpoint;
+import se.liu.ida.hefquin.federation.members.impl.SPARQLEndpointImpl;
 import se.liu.ida.hefquin.jenaext.sparql.algebra.op.OpServiceWithParams;
 import se.liu.ida.hefquin.jenaext.sparql.algebra.op.OpServiceWithValues;
 
@@ -289,7 +297,10 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		     && ! op.getParamVars().isEmpty() )
 			throw new IllegalArgumentException( "Unsupported SERVICE clause: group graph patterns that begin with a SERVICE clause with PARAMS are not supported yet." );
 
-		final FederationMember fm = ctx.getFederationCatalog().getFederationMemberByURI( jenaOp.getService().getURI() );
+		final FederationMember fm = getOrCreateFederationMember(jenaOp.getService().getURI(), ctx);
+
+		if ( fm == null )
+			throw new IllegalArgumentException( "Invalid SERVICE clause: no federation member or SPARQL endpoint found for URI <" + jenaOp.getService().getURI() + ">" );
 
 		log.debug( "Resolved SERVICE endpoint {} -> {}", jenaOp.getService().getURI(), fm.getClass().getSimpleName() );
 		log.debug(
@@ -329,7 +340,10 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 
 		if ( jenaOp.getPossibleValues().size() == 1 ) {
 			final Node n = jenaOp.getPossibleValues().iterator().next();
-			final FederationMember fm = ctx.getFederationCatalog().getFederationMemberByURI( n.getURI() );
+			final FederationMember fm = getOrCreateFederationMember(n.getURI(), ctx);
+
+			if ( fm == null )
+				throw new IllegalArgumentException( "Invalid SERVICE clause: no federation member or SPARQL endpoint found for URI <" + jenaOp.getService().getURI() + ">" );
 
 			return createPlan( jenaOp.getSubOp(), mayReduce, fm );
 		}
@@ -337,7 +351,9 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		final Set<FederationMember> SPARQLfms = new HashSet<>();
 		final Set<FederationMember> nonSPARQLfms = new HashSet<>();
 		for ( final Node n : jenaOp.getPossibleValues() ) {
-			final FederationMember fm = ctx.getFederationCatalog().getFederationMemberByURI( n.getURI() );
+			final FederationMember fm = getOrCreateFederationMember(n.getURI(), ctx);
+			if ( fm == null )
+				throw new IllegalArgumentException( "Invalid SERVICE clause: no federation member or SPARQL endpoint found for URI <" + jenaOp.getService().getURI() + ">" );
 			if ( fm instanceof SPARQLEndpoint )
 				SPARQLfms.add(fm);
 			else
@@ -398,7 +414,10 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		if ( jenaOp.getService().isVariable() )
 			throw new IllegalArgumentException( "unsupported SERVICE pattern" );
 
-		final FederationMember fm = ctx.getFederationCatalog().getFederationMemberByURI( jenaOp.getService().getURI() );
+		final FederationMember fm = getOrCreateFederationMember(jenaOp.getService().getURI(), ctx);
+
+		if ( fm == null )
+			throw new IllegalArgumentException( "Invalid SERVICE clause: no federation member or SPARQL endpoint found for URI <" + jenaOp.getService().getURI() + ">" );
 
 		if ( ! (fm instanceof WrappedRESTEndpoint) )
 			throw new IllegalArgumentException( "Invalid SERVICE clause: PARAMS cannot be used for " + fm.toString() );
@@ -672,6 +691,62 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		return new LogicalPlanWithNaryRootImpl( LogicalOpMultiwayUnion.getInstance(mayReduce),
 		                                        null,
 		                                        subPlansFlattened );
+	}
+
+	/**
+	 * Returns the federation member registered under the given service URI.
+	 * If no such member exists, attempts to discover whether the URI identifies
+	 * a SPARQL endpoint. If it does, a new federation member is created, added
+	 * to the federation catalog, and returned.
+	 *
+	 * @param serviceURI the URI identifying the service
+	 * @param ctx the query processing context containing the federation catalog
+	 * @return the existing or newly created federation member, or null if the
+	 *         URI is invalid or does not identify a reachable SPARQL endpoint
+	 */
+	protected FederationMember getOrCreateFederationMember( final String serviceURI, final QueryProcContext ctx ) {
+		FederationMember fm = ctx.getFederationCatalog().getFederationMemberByURI( serviceURI );
+
+		if ( fm != null )
+			return fm;
+
+		final URI uri = URIUtils.tryParseExpectedURI(serviceURI);
+
+		if ( uri == null )
+			return null;
+
+		if ( ! isSPARQLEndpoint(serviceURI) )
+			return null;
+
+		fm = new SPARQLEndpointImpl( NodeFactory.createURI(serviceURI), serviceURI, null, null );
+		if ( fm != null )
+			ctx.getFederationCatalog().addMember(serviceURI, fm);
+
+		return fm;
+	}
+
+	/**
+	 * Checks whether the given URI identifies a SPARQL endpoint by attempting
+	 * to execute an ASK query against it.
+	 *
+	 * @param serviceURI the URI to check
+	 * @return true if the endpoint successfully responds to the ASK query;
+	 *         false otherwise
+	 */
+	protected boolean isSPARQLEndpoint( final String serviceURI ) {
+		try ( QueryExecution qe = QueryExecutionHTTPBuilder.create()
+				.endpoint(serviceURI)
+				.httpClient(HttpClientProvider.client(-1L))
+				.query("ASK {}")
+				.timeout(-1L, TimeUnit.MILLISECONDS)
+				.build() ) {
+
+			qe.execAsk();
+			return true;
+		}
+		catch ( final Exception e ) {
+			return false;
+		}
 	}
 
 }

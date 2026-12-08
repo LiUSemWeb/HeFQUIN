@@ -13,7 +13,7 @@ import org.apache.jena.riot.RiotNotFoundException;
 
 public class ModFederation extends ModBase
 {
-	protected final ArgDecl fedDescrDecl   = new ArgDecl(ArgDecl.HasValue, "federationDescription", "fd");
+	protected final ArgDecl fedDescrDecl = new ArgDecl(ArgDecl.HasValue, "federationDescription", "fd");
 
 	protected List<Model> cat = null;
 
@@ -25,9 +25,10 @@ public class ModFederation extends ModBase
 
 	@Override
 	public void processArgs( final CmdArgModule cmdLine ) {
-		if ( cmdLine.contains(fedDescrDecl) ) {			
+		cat = new ArrayList<>();
+
+		if ( cmdLine.contains(fedDescrDecl) ) {
 			final List<String> filenames = cmdLine.getValues(fedDescrDecl);
-			cat = new ArrayList<>();
 
 			for ( final String filename : filenames ) {
 				try {
@@ -37,12 +38,6 @@ public class ModFederation extends ModBase
 					cmdLine.cmdError("Error loading federation description file: " + filename, false);
 				}
 			}
-
-			if ( cat.isEmpty() )
-				cat = null;
-		}
-		else {
-			cmdLine.cmdError("No federation description file", false);
 		}
 	}
 

@@ -82,7 +82,7 @@ public class RunQueryWithoutSrcSel extends CmdARQ
 	 */
 	@Override
 	protected String getSummary() {
-		return getCommandName() + " --query <query> --fd <federation description>";
+		return getCommandName() + " --query <query> [--fd <federation description>]";
 	}
 
 	/**
@@ -111,11 +111,6 @@ public class RunQueryWithoutSrcSel extends CmdARQ
 	 */
 	@Override
 	protected void exec() {
-		// If we no federation catalog, we cannot do anything.
-		if ( modFederation.getFederationCatalog() == null ) {
-			return;
-		}
-
 		final HeFQUINEngineBuilder builder = new HeFQUINEngineBuilder()
 			.withFederationCatalogInModels( modFederation.getFederationCatalog() );
 
