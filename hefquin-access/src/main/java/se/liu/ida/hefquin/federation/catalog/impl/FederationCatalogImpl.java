@@ -86,9 +86,9 @@ public class FederationCatalogImpl implements FederationCatalog
 	protected boolean isSPARQLEndpoint( final String serviceURI ) {
 		try ( QueryExecution qe = QueryExecutionHTTPBuilder.create()
 				.endpoint(serviceURI)
-				.httpClient(HttpClientProvider.client(-1L))
+				.httpClient(HttpClientProvider.client(5000L))
 				.query("ASK {}")
-				.timeout(-1L, TimeUnit.MILLISECONDS)
+				.timeout(10000L, TimeUnit.MILLISECONDS)
 				.build() ) {
 
 			qe.execAsk();
