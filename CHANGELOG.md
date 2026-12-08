@@ -7,15 +7,30 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [unreleased]
 
 ### Added
-- Support for ORDER BY directly within the HeFQUIN engine ([#765](https://github.com/LiUSemWeb/HeFQUIN/pull/765), [#775](https://github.com/LiUSemWeb/HeFQUIN/pull/775), [#790](https://github.com/LiUSemWeb/HeFQUIN/pull/790), [#794](https://github.com/LiUSemWeb/HeFQUIN/pull/794)).
-- New physical operator for ORDER BY in combination with LIMIT ([#783](https://github.com/LiUSemWeb/HeFQUIN/pull/783), [#788](https://github.com/LiUSemWeb/HeFQUIN/pull/788)). <-- not complete yet
-- Adding a logical plan rewriting that redistributes filters across the subplans under joins ([#763](https://github.com/LiUSemWeb/HeFQUIN/pull/763), [#780](https://github.com/LiUSemWeb/HeFQUIN/pull/780)).
-- Support for joins in the RML processor ([#785](https://github.com/LiUSemWeb/HeFQUIN/pull/785)).
+- New physical plan rewriting rule that removes unnecessary deduplication operators ([#779](https://github.com/LiUSemWeb/HeFQUIN/pull/779)).
 ### Changed
-- Prevent performance degradation when many threads access the MapDB cache concurrently ([#786](https://github.com/LiUSemWeb/HeFQUIN/pull/786)).
-- Avoid printing unnecessary exceptions in CLI ([#795](https://github.com/LiUSemWeb/HeFQUIN/pull/795)).
+- nothing yet
 ### Planned for Next Release
 - SHACL shapes for the federation description vocabulary ([#537](https://github.com/LiUSemWeb/HeFQUIN/issues/537)).
+
+
+## [0.0.15] - 2026-12-06
+
+### Added
+- Support for ORDER BY directly within the HeFQUIN engine ([#765](https://github.com/LiUSemWeb/HeFQUIN/pull/765), [#775](https://github.com/LiUSemWeb/HeFQUIN/pull/775), [#790](https://github.com/LiUSemWeb/HeFQUIN/pull/790), [#794](https://github.com/LiUSemWeb/HeFQUIN/pull/794)).
+- New logical plan rewriting rule that redistributes filters across the subplans under joins ([#763](https://github.com/LiUSemWeb/HeFQUIN/pull/763), [#780](https://github.com/LiUSemWeb/HeFQUIN/pull/780)).
+- New logical plan rewriting rule that removes redundant filters ([#781](https://github.com/LiUSemWeb/HeFQUIN/pull/781)).
+- New physical plan rewriting rule that merges stacked project operators ([#792](https://github.com/LiUSemWeb/HeFQUIN/pull/792)).
+- Extend the CLI program for RML processing with options to print the mapping expression that is used ([#797](https://github.com/LiUSemWeb/HeFQUIN/pull/797)).
+- New physical operator for ORDER BY in combination with LIMIT ([#783](https://github.com/LiUSemWeb/HeFQUIN/pull/783), [#788](https://github.com/LiUSemWeb/HeFQUIN/pull/788)). <-- not complete yet
+- Support for joins in the RML processor ([#785](https://github.com/LiUSemWeb/HeFQUIN/pull/785)). <-- not complete yet
+### Changed
+- Prevent performance degradation when many threads access the MapDB cache concurrently ([#786](https://github.com/LiUSemWeb/HeFQUIN/pull/786)).
+- Bug fix: remove Jena-renamed variables, which prevents "Bad Request" responses ([#798](https://github.com/LiUSemWeb/HeFQUIN/pull/798), [#804](https://github.com/LiUSemWeb/HeFQUIN/pull/804)).
+- Bug fix: handle queries that have VALUES-SERVICE combinations within UNION branches, OPTIONAL branches, and subqueries ([#799](https://github.com/LiUSemWeb/HeFQUIN/pull/799), [#801](https://github.com/LiUSemWeb/HeFQUIN/pull/801), [#803](https://github.com/LiUSemWeb/HeFQUIN/pull/803), [9d8057d](https://github.com/LiUSemWeb/HeFQUIN/commit/9d8057d2f00596b260b95f735733d0265fef273e)).
+- Bug fix: projection was lost when converting a (logical) multi-join into a sequence of (physical) bind joins ([#792](https://github.com/LiUSemWeb/HeFQUIN/pull/792)).
+- Avoid printing unnecessary exceptions in CLI ([#795](https://github.com/LiUSemWeb/HeFQUIN/pull/795)).
+- Increased defaultParallelRequestLimitPerServer in the config file ([#805](https://github.com/LiUSemWeb/HeFQUIN/pull/805)).
 
 
 ## [0.0.14] - 2026-10-22

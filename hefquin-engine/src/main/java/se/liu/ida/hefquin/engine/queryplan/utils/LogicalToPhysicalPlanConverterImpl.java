@@ -3,8 +3,12 @@ package se.liu.ida.hefquin.engine.queryplan.utils;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+
+import org.apache.jena.sparql.core.Var;
 
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
+import se.liu.ida.hefquin.base.query.utils.ExpectedVariablesUtils;
 import se.liu.ida.hefquin.engine.queryplan.executable.NaryExecutableOp;
 import se.liu.ida.hefquin.engine.queryplan.info.QueryPlanningInfo;
 import se.liu.ida.hefquin.engine.queryplan.logical.BinaryLogicalOp;
@@ -171,6 +175,7 @@ public class LogicalToPhysicalPlanConverterImpl implements LogicalToPhysicalPlan
 				final NaryPhysicalOp pop = new BaseForPhysicalOpMultiwayJoin(lop) {
 					@Override public void visit(PhysicalPlanVisitor visitor) { throw new UnsupportedOperationException(); }
 					@Override public NaryExecutableOp createExecOp(boolean collectExceptions, QueryPlanningInfo qpInfo, ExpectedVariables ... inputVars) { throw new UnsupportedOperationException(); }
+					@Override public DuplicateRelatedBehavior getDuplicateRelatedBehavior(ExpectedVariables ... inputVars) { throw new UnsupportedOperationException(); }
 				};
 				return PhysicalPlanFactory.createPlan(pop, qpInfo, children);
 			}
@@ -205,7 +210,7 @@ public class LogicalToPhysicalPlanConverterImpl implements LogicalToPhysicalPlan
 				}
 			}
 
-			return currentSubPlan;
+			return addProjectIfNeeded(lop, children, currentSubPlan);
 		}
 
 		protected PhysicalPlan createPhysicalPlanForMultiwayLeftJoin( final LogicalOpMultiwayLeftJoin lop,
@@ -258,9 +263,48 @@ public class LogicalToPhysicalPlanConverterImpl implements LogicalToPhysicalPlan
 				}
 			}
 
-			return currentSubPlan;
+			return addProjectIfNeeded(lop, children, currentSubPlan);
 		}
 
-	} // end of helper class Worker
+		/**
+		 * Adds a project on top of the given plan if it may output
+		 * variables that are not in the set of expected variables of the
+		 * given multiway operator. Otherwise, returns the given plan as is.
+		 * <p>
+		 * Such extra variables are caused by a known issue with
+		 * {@link LogicalOpGPAdd} and {@link LogicalOpGPOptAdd}. When a request
+		 * with projection variables is turned into such an operator, only the
+		 * graph pattern of the request is kept, not its projection.
+		 * <p>
+		 * This project should no longer be needed once {@link LogicalOpGPAdd}
+		 * and {@link LogicalOpGPOptAdd} carry the projection (see issue #793)
+		 * and the physical operators that implement them apply it, either in
+		 * their requests or locally.
+		 *
+		 * @param lop      the multiway operator for which the plan was created
+		 * @param children the physical plans for the inputs of {@code lop}
+		 * @param plan     the physical plan created for {@code lop}
+		 * @return a plan with a project on top of the given plan if needed,
+		 *         or the given plan otherwise
+		 */
+		protected PhysicalPlan addProjectIfNeeded( final NaryLogicalOp lop,
+		                                           final PhysicalPlan[] children,
+		                                           final PhysicalPlan plan ) {
+			final ExpectedVariables[] childrenVars = new ExpectedVariables[children.length];
+			for ( int i = 0; i < children.length; ++i ) {
+				childrenVars[i] = children[i].getExpectedVariables();
+			}
+			final Set<Var> lopVars = ExpectedVariablesUtils.unionOfAllVariables( lop.getExpectedVariables(childrenVars) );
+			final Set<Var> planVars = ExpectedVariablesUtils.unionOfAllVariables( plan.getExpectedVariables() );
+			if ( ! lopVars.containsAll(planVars) ) {
+				return createPhysicalPlanWithUnaryRoot(
+						new LogicalOpProject( lopVars, lop.mayReduce() ),
+						null,
+						plan );
+			}
 
+			return plan;
+		}
+
+	}
 }

@@ -28,6 +28,11 @@ public class PhysicalOpOrderBy implements UnaryPhysicalOpForLogicalOp
 	}
 
 	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
+		return DuplicateRelatedBehavior.NEUTRAL;
+	}
+
+	@Override
 	public UnaryExecutableOp createExecOp( final boolean collectExceptions,
 	                                       final QueryPlanningInfo qpInfo,
 	                                       final ExpectedVariables... inputVars ) {

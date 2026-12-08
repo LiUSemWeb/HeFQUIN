@@ -1,5 +1,7 @@
 package se.liu.ida.hefquin.engine.queryplan.physical.impl;
 
+import org.apache.jena.sparql.core.Var;
+
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.engine.queryplan.executable.BinaryExecutableOp;
 import se.liu.ida.hefquin.engine.queryplan.executable.impl.ops.ExecOpBinaryUnion;
@@ -42,6 +44,26 @@ public class PhysicalOpBinaryUnion
 	@Override
 	public LogicalOpUnion getLogicalOperator() {
 		return LogicalOpUnion.getInstance();
+	}
+
+	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables... inputVars ) {
+		assert inputVars.length == 2;
+
+		final ExpectedVariables left = inputVars[0];
+		final ExpectedVariables right = inputVars[1];
+
+		for ( final Var v : left.getCertainVariables() ) {
+			if ( ! right.contains(v) )
+				return DuplicateRelatedBehavior.NEUTRAL;
+		}
+
+		for ( final Var v : right.getCertainVariables() ) {
+			if ( ! left.contains(v) )
+				return DuplicateRelatedBehavior.NEUTRAL;
+		}
+
+		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 	}
 
 	@Override
