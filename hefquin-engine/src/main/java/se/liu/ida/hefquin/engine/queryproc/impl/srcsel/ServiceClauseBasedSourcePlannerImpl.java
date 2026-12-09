@@ -302,7 +302,7 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		final FederationMember fm = ctx.getFederationCatalog().getOrCreateFederationMember(jenaOp.getService().getURI());
 
 		if ( fm == null )
-			throw new IllegalArgumentException( "Invalid SERVICE clause: no federation member or SPARQL endpoint found for URI <" + jenaOp.getService().getURI() + ">" );
+			throw new IllegalArgumentException( "Unknown service URI in the query:  " + jenaOp.getService().getURI() + " (there is no federation member with this URI in the federation catalog and HeFQUIN could not detect a SPARQL endpoint at that URI)" );
 
 		log.debug( "Resolved SERVICE endpoint {} -> {}", jenaOp.getService().getURI(), fm.getClass().getSimpleName() );
 		log.debug(
@@ -355,7 +355,7 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		for ( final Node n : jenaOp.getPossibleValues() ) {
 			final FederationMember fm = ctx.getFederationCatalog().getOrCreateFederationMember(n.getURI());
 			if ( fm == null )
-				throw new IllegalArgumentException( "Invalid SERVICE clause: no federation member or SPARQL endpoint found for URI <" + jenaOp.getService().getURI() + ">" );
+				throw new IllegalArgumentException( "Unknown service URI in the query:  " + jenaOp.getService().getURI() + " (there is no federation member with this URI in the federation catalog and HeFQUIN could not detect a SPARQL endpoint at that URI)" );
 			if ( fm instanceof SPARQLEndpoint )
 				SPARQLfms.add(fm);
 			else
@@ -419,7 +419,7 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		final FederationMember fm = ctx.getFederationCatalog().getOrCreateFederationMember(jenaOp.getService().getURI());
 
 		if ( fm == null )
-			throw new IllegalArgumentException( "Invalid SERVICE clause: no federation member or SPARQL endpoint found for URI <" + jenaOp.getService().getURI() + ">" );
+			throw new IllegalArgumentException( "Unknown service URI in the query:  " + jenaOp.getService().getURI() + " (there is no federation member with this URI in the federation catalog and HeFQUIN could not detect a SPARQL endpoint at that URI)" );
 
 		if ( ! (fm instanceof WrappedRESTEndpoint) )
 			throw new IllegalArgumentException( "Invalid SERVICE clause: PARAMS cannot be used for " + fm.toString() );
