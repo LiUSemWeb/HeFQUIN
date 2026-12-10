@@ -27,7 +27,7 @@ public class ExhaustiveSourcePlannerImplTest extends SourcePlannerImplTestBase
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
 
 		final FederationMember fm = new TPFServerForTest();
-		fedCat.addMember("http://example.org", fm);
+		fedCat.addFederationMember("http://example.org", fm);
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -53,10 +53,10 @@ public class ExhaustiveSourcePlannerImplTest extends SourcePlannerImplTestBase
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
 
 		final FederationMember fm1 = new TPFServerForTest();
-		fedCat.addMember("http://example1.org", fm1);
+		fedCat.addFederationMember("http://example1.org", fm1);
 
 		final FederationMember fm2 = new TPFServerForTest();
-		fedCat.addMember("http://example2.org", fm2);
+		fedCat.addFederationMember("http://example2.org", fm2);
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -94,7 +94,7 @@ public class ExhaustiveSourcePlannerImplTest extends SourcePlannerImplTestBase
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
 
 		final FederationMember fm = new TPFServerForTest();
-		fedCat.addMember("http://example.org", fm);
+		fedCat.addFederationMember("http://example.org", fm);
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -137,10 +137,10 @@ public class ExhaustiveSourcePlannerImplTest extends SourcePlannerImplTestBase
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
 
 		final FederationMember fm1 = new TPFServerForTest();
-		fedCat.addMember("http://example1.org", fm1);
+		fedCat.addFederationMember("http://example1.org", fm1);
 
 		final FederationMember fm2 = new TPFServerForTest();
-		fedCat.addMember("http://example2.org", fm2);
+		fedCat.addFederationMember("http://example2.org", fm2);
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 

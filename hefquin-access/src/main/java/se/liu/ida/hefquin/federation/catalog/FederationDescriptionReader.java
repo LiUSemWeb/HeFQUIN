@@ -74,9 +74,10 @@ public class FederationDescriptionReader
 
 	public static FederationCatalog readFromModels( final List<Model> fds ) {
 		final Model mergedModel = ModelFactory.createDefaultModel();
-		for ( final Model fd : fds ) {
-			mergedModel.add(fd);
-		}
+		if ( fds != null )
+			for ( final Model fd : fds ) {
+				mergedModel.add(fd);
+			}
 		return instance.parseFedDescr(mergedModel);
 	}
 

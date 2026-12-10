@@ -245,6 +245,12 @@ public class AsyncFederationAccessManagerImplTest extends FederationTestBase
 			sleep();
 			return new SolMapsResponseImpl( new ArrayList<>(), new Date() );
 		}
+
+		@Override
+		public SolMapsResponse performAskRequest( final SPARQLRequest req, final SPARQLEndpoint fm ) {
+			sleep();
+			return new SolMapsResponseImpl( new ArrayList<>(), new Date() );
+		}
 	}
 
 	protected static class MyTPFRequestProcessor extends FakeRequestProcessorBase

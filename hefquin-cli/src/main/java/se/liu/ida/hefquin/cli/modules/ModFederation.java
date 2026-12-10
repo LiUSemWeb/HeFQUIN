@@ -25,9 +25,8 @@ public class ModFederation extends ModBase
 
 	@Override
 	public void processArgs( final CmdArgModule cmdLine ) {
-		cat = new ArrayList<>();
-
 		if ( cmdLine.contains(fedDescrDecl) ) {
+			cat = new ArrayList<>();
 			final List<String> filenames = cmdLine.getValues(fedDescrDecl);
 
 			for ( final String filename : filenames ) {
@@ -38,6 +37,9 @@ public class ModFederation extends ModBase
 					cmdLine.cmdError("Error loading federation description file: " + filename, false);
 				}
 			}
+
+			if ( cat.isEmpty() )
+				cat = null;
 		}
 	}
 
