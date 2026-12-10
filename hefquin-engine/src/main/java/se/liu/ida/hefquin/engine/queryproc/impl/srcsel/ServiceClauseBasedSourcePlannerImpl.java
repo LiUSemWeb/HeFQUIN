@@ -330,10 +330,10 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 
 	/**
 	 * Creates a logical plan for a VALUES-extended SERVICE clause. Multiple SPARQL
-	 * endpoints are handled using a multi-request operator, while a single SPARQL
-	 * endpoint and non-SPARQL endpoints are handled using ordinary request
-	 * operators. If multiple federation members are involved, their plans are
-	 * combined using a multiway union.
+	 * endpoints are handled using a single multi-request operator, while a single
+	 * SPARQL endpoint and non-SPARQL endpoints are handled using ordinary request
+	 * operators. If multiple logical plans are produced, they are combined using
+	 * a multiway union; if only one plan is produced, it is returned directly.
 	 */
 	protected LogicalPlan createPlanForServicePatternWithValues(
 			final OpServiceWithValues jenaOp,
