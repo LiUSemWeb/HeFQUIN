@@ -75,7 +75,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest(dataForMember) );
+		fedCat.addFederationMember( "http://example.org", new TPFServerForTest(dataForMember) );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -114,7 +114,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new BRTPFServerForTest(dataForMember) );
+		fedCat.addFederationMember( "http://example.org", new BRTPFServerForTest(dataForMember) );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -159,8 +159,8 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org/tpf1", new TPFServerForTest(dataForMember1) );
-		fedCat.addMember( "http://example.org/tpf2", new TPFServerForTest(dataForMember2) );
+		fedCat.addFederationMember( "http://example.org/tpf1", new TPFServerForTest(dataForMember1) );
+		fedCat.addFederationMember( "http://example.org/tpf2", new TPFServerForTest(dataForMember2) );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -206,8 +206,8 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org/tpf1", new TPFServerForTest(dataForMember1) );
-		fedCat.addMember( "http://example.org/tpf2", new TPFServerForTest(dataForMember2) );
+		fedCat.addFederationMember( "http://example.org/tpf1", new TPFServerForTest(dataForMember1) );
+		fedCat.addFederationMember( "http://example.org/tpf2", new TPFServerForTest(dataForMember2) );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -257,7 +257,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest(dataForMember) );
+		fedCat.addFederationMember( "http://example.org", new TPFServerForTest(dataForMember) );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -297,7 +297,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest(dataForMember) );
+		fedCat.addFederationMember( "http://example.org", new TPFServerForTest(dataForMember) );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -328,7 +328,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 					+ "}";
 
 			final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-			fedCat.addMember( dbpediaURL, new SPARQLEndpointForTest(dbpediaURL) );
+			fedCat.addFederationMember( dbpediaURL, new SPARQLEndpointForTest(dbpediaURL) );
 
 			final SPARQLRequestProcessor reqProcSPARQL = new SPARQLRequestProcessorImpl();
 			final TPFRequestProcessor reqProcTPF = new TPFRequestProcessor() {

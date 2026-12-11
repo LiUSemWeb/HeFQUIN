@@ -3,7 +3,6 @@ package se.liu.ida.hefquin.federation.catalog.impl;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Set;
 
 import se.liu.ida.hefquin.federation.FederationMember;
@@ -34,19 +33,17 @@ public class FederationCatalogImpl implements FederationCatalog
 
 	@Override
 	public FederationMember getFederationMemberByURI( final String uri ) {
-		final FederationMember fm = membersByURI.get(uri);
-		if ( fm == null ) {
-			throw new NoSuchElementException( "no federation member with URI <" + uri + ">" );
-		}
-		return fm;
+		return membersByURI.get(uri);
 	}
 
-	public void addMember( final String uri, final FederationMember fm ) {
+	@Override
+	public void addFederationMember( final String uri, final FederationMember fm ) {
+		if ( membersByURI.containsKey(uri) )
+			throw new IllegalArgumentException( "The federation catalog already contains a member with service URI: " + uri );
+
 		membersByURI.put(uri, fm);
 
-		if ( members != null ) {
+		if ( members != null )
 			members.add(fm);
-		}
 	}
-
 }

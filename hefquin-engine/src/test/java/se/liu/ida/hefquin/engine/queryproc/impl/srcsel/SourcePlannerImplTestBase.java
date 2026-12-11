@@ -31,6 +31,15 @@ public abstract class SourcePlannerImplTestBase extends EngineTestBase
 		return createSourcePlanner().createSourceAssignment(query, ctx).object1;
 	}
 
+	protected LogicalPlan createLogicalPlan( final Query query,
+	                                         final FederationCatalog fedCat )
+			 throws SourcePlanningException
+	{
+		final QueryProcContext ctx = new QueryProcContextForTests(fedCat);
+
+		return createSourcePlanner().createSourceAssignment(query, ctx).object1;
+	}
+
 	public static void assertEqualTriplePatternsVUV( final String expectedSubjectVarName,
 	                                                 final String expectedPredicateURI,
 	                                                 final String expectedObjectVarName,

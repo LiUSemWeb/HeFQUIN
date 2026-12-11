@@ -44,6 +44,7 @@ import se.liu.ida.hefquin.federation.access.TriplePatternRequest;
 import se.liu.ida.hefquin.federation.access.impl.req.BGPRequestImpl;
 import se.liu.ida.hefquin.federation.access.impl.req.SPARQLRequestImpl;
 import se.liu.ida.hefquin.federation.access.impl.req.TriplePatternRequestImpl;
+import se.liu.ida.hefquin.federation.members.FederationMemberUtils;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 import se.liu.ida.hefquin.federation.members.WrappedRESTEndpoint;
 import se.liu.ida.hefquin.jenaext.sparql.algebra.op.OpServiceWithParams;
@@ -299,7 +300,10 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		     && ! op.getParamVars().isEmpty() )
 			throw new IllegalArgumentException( "Unsupported SERVICE clause: group graph patterns that begin with a SERVICE clause with PARAMS are not supported yet." );
 
-		final FederationMember fm = ctx.getFederationCatalog().getFederationMemberByURI( jenaOp.getService().getURI() );
+		final FederationMember fm = FederationMemberUtils.getFederationMember(jenaOp.getService().getURI(), ctx.getFederationCatalog());
+
+		if ( fm == null )
+			throw new IllegalArgumentException( "Unknown service URI in the query:  " + jenaOp.getService().getURI() + " (there is no federation member with this URI in the federation catalog and HeFQUIN could not detect a SPARQL endpoint at that URI)" );
 
 		log.debug( "Resolved SERVICE endpoint {} -> {}", jenaOp.getService().getURI(), fm.getClass().getSimpleName() );
 		log.debug(
@@ -323,10 +327,10 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 
 	/**
 	 * Creates a logical plan for a VALUES-extended SERVICE clause. Multiple SPARQL
-	 * endpoints are handled using a multi-request operator, while a single SPARQL
-	 * endpoint and non-SPARQL endpoints are handled using ordinary request
-	 * operators. If multiple federation members are involved, their plans are
-	 * combined using a multiway union.
+	 * endpoints are handled using a single multi-request operator, while a single
+	 * SPARQL endpoint and non-SPARQL endpoints are handled using ordinary request
+	 * operators. If multiple logical plans are produced, they are combined using
+	 * a multiway union; if only one plan is produced, it is returned directly.
 	 */
 	protected LogicalPlan createPlanForServicePatternWithValues(
 			final OpServiceWithValues jenaOp,
@@ -339,7 +343,10 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 
 		if ( jenaOp.getPossibleValues().size() == 1 ) {
 			final Node n = jenaOp.getPossibleValues().iterator().next();
-			final FederationMember fm = ctx.getFederationCatalog().getFederationMemberByURI( n.getURI() );
+			final FederationMember fm = FederationMemberUtils.getFederationMember(n.getURI(), ctx.getFederationCatalog());
+
+			if ( fm == null )
+				throw new IllegalArgumentException( "Invalid SERVICE clause: no federation member or SPARQL endpoint found for URI <" + jenaOp.getService().getURI() + ">" );
 
 			return createPlan( jenaOp.getSubOp(), mayReduce, fm );
 		}
@@ -347,7 +354,9 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		final Set<FederationMember> SPARQLfms = new HashSet<>();
 		final Set<FederationMember> nonSPARQLfms = new HashSet<>();
 		for ( final Node n : jenaOp.getPossibleValues() ) {
-			final FederationMember fm = ctx.getFederationCatalog().getFederationMemberByURI( n.getURI() );
+			final FederationMember fm = FederationMemberUtils.getFederationMember(n.getURI(), ctx.getFederationCatalog());
+			if ( fm == null )
+				throw new IllegalArgumentException( "Unknown service URI in the query:  " + jenaOp.getService().getURI() + " (there is no federation member with this URI in the federation catalog and HeFQUIN could not detect a SPARQL endpoint at that URI)" );
 			if ( fm instanceof SPARQLEndpoint )
 				SPARQLfms.add(fm);
 			else
@@ -390,7 +399,10 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 				lplansList.add( createPlan( jenaOp.getSubOp(), mayReduce, fm ) );
 		}
 
-		assert lplansList.size() > 1;
+		assert ! lplansList.isEmpty();
+
+		if ( lplansList.size() == 1 )
+			return lplansList.get(0);
 
 		return new LogicalPlanWithNaryRootImpl(LogicalOpMultiwayUnion.getInstance(), null, lplansList);
 	}
@@ -409,6 +421,9 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 			throw new IllegalArgumentException( "unsupported SERVICE pattern" );
 
 		final FederationMember fm = ctx.getFederationCatalog().getFederationMemberByURI( jenaOp.getService().getURI() );
+
+		if ( fm == null )
+			throw new IllegalArgumentException( "Unknown service URI in the query:  " + jenaOp.getService().getURI() + " (there is no federation member with this URI in the federation catalog)" );
 
 		if ( ! (fm instanceof WrappedRESTEndpoint) )
 			throw new IllegalArgumentException( "Invalid SERVICE clause: PARAMS cannot be used for " + fm.toString() );
