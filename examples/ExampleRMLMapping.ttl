@@ -1,0 +1,92 @@
+@prefix rml:   <http://w3id.org/rml/> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:    <http://example.org/> .
+
+_:source
+    a rml:Source , rml:FilePath ;
+    rml:root rml:MappingDirectory ;
+    rml:path "ExampleRMLInput.json" .
+
+_:tm1
+    a rml:TriplesMap ;
+
+    rml:logicalSource [
+        rml:source _:source ;
+        rml:referenceFormulation rml:JSONPath ;
+        rml:iterator "$.persons[*]"
+    ] ;
+
+    rml:subjectMap [
+        rml:template "http://example.org/person/{id}"
+    ] ;
+
+    rml:predicateObjectMap [
+        rml:predicateMap [
+            rml:constant ex:name
+        ] ;
+        rml:objectMap [
+            rml:reference "name"
+        ]
+    ] .
+
+_:tm2
+    a rml:TriplesMap ;
+
+    rml:logicalSource [
+        rml:source _:source ;
+        rml:referenceFormulation rml:JSONPath ;
+        rml:iterator "$.persons[*]"
+    ] ;
+
+    rml:subjectMap [
+        rml:template "http://example.org/person/{id}"
+    ] ;
+
+    rml:predicateObjectMap [
+        rml:predicateMap [
+            rml:constant ex:id
+        ] ;
+        rml:objectMap [
+            rml:reference "id" ;
+            rml:datatype xsd:integer
+        ]
+    ] .
+
+_:tm3
+    a rml:TriplesMap ;
+
+    rml:logicalSource [
+        rml:source _:source ;
+        rml:referenceFormulation rml:JSONPath ;
+        rml:iterator "$.persons[*]"
+    ] ;
+
+    rml:subjectMap [
+        rml:template "http://example.org/person/{id}"
+    ] ;
+
+    rml:predicateObjectMap [
+        rml:predicateMap [
+            rml:constant ex:follows
+        ] ;
+        rml:objectMap [
+             rml:parentTriplesMap _:tm4 ;
+             rml:joinCondition [
+                rml:childMap [ rml:reference "id" ] ;
+                rml:parentMap [ rml:reference "follower" ]
+             ]
+        ]
+    ] .
+
+_:tm4
+    a rml:TriplesMap ;
+
+    rml:logicalSource [
+        rml:source _:source ;
+        rml:referenceFormulation rml:JSONPath ;
+        rml:iterator "$.follows[*]"
+    ] ;
+
+    rml:subjectMap [
+        rml:template "http://example.org/person/{followee}"
+    ] .

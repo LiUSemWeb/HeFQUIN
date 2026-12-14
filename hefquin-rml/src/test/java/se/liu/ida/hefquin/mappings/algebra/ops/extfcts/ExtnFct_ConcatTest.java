@@ -42,7 +42,9 @@ public class ExtnFct_ConcatTest
 
 		final Node result = new ExtnFct_Concat().apply(x1, x2);
 
-		assertTrue( result == MappingRelation.errorNode );
+		assertTrue( result.isLiteral() );
+		assertEquals( XSDDatatype.XSDstring, result.getLiteralDatatype() );
+		assertEquals( "a42", result.getLiteralLexicalForm() );
 	}
 
 	@Test
@@ -52,7 +54,9 @@ public class ExtnFct_ConcatTest
 
 		final Node result = new ExtnFct_Concat().apply(x1, x2);
 
-		assertTrue( result == MappingRelation.errorNode );
+		assertTrue( result.isLiteral() );
+		assertEquals( XSDDatatype.XSDstring, result.getLiteralDatatype() );
+		assertEquals( "42a", result.getLiteralLexicalForm() );
 	}
 
 	@Test

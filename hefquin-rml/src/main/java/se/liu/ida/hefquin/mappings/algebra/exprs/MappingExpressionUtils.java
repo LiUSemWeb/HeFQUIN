@@ -3,9 +3,12 @@ package se.liu.ida.hefquin.mappings.algebra.exprs;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import org.apache.jena.atlas.lib.Pair;
 
 import se.liu.ida.hefquin.base.query.Query;
 import se.liu.ida.hefquin.base.utils.PlanPrinter;
@@ -91,7 +94,7 @@ public class MappingExpressionUtils
 
 	protected static class MyPrintablePlanCreator implements MappingOperatorVisitor {
 		protected List<PrintablePlan> subPlansForVisitedOp;
-		protected int idForVisitedOp;
+		protected MappingExpression exprOfVisitedOp;
 		protected PrintablePlan ppOfVisitedOp;
 
 		public PrintablePlan createPrintablePlan( final MappingExpression expr ) {
@@ -108,7 +111,7 @@ public class MappingExpressionUtils
 			}
 
 			subPlansForVisitedOp = pps;
-			idForVisitedOp = expr.getID();
+			exprOfVisitedOp = expr;
 			ppOfVisitedOp = null;
 
 			expr.getRootOperator().visit(this);
@@ -125,9 +128,10 @@ public class MappingExpressionUtils
 		void visit( final MappingOpExtract<DDS, DC1, DC2, QL1, QL2> op ) {
 			assert subPlansForVisitedOp == null;
 
-			final String rootOpAsString = "Extract (" + idForVisitedOp + ")";
+			final String rootOpAsString = "Extract (" + exprOfVisitedOp.getID() + ")";
 
 			final List<String> props = new ArrayList<>();
+			props.add( "schema: " + exprOfVisitedOp.getSchema().toString() );
 			props.add( "sr: " + op.getSourceReference().hashCode() );
 			props.add( "type: " + op.getSourceType().getClass().getSimpleName() );
 
@@ -146,10 +150,11 @@ public class MappingExpressionUtils
 		public void visit( final MappingOpConstant op ) {
 			assert subPlansForVisitedOp == null;
 
-			final String rootOpAsString = "Constant (" + idForVisitedOp + ")";
+			final String rootOpAsString = "Constant (" + exprOfVisitedOp.getID() + ")";
+			final String propSchema = "schema: " + exprOfVisitedOp.getSchema().toString();
 
 			ppOfVisitedOp = new PrintablePlan( rootOpAsString,
-			                                   null, // no properties
+			                                   List.of(propSchema),
 			                                   null ); // no sub-plans
 		}
 
@@ -158,11 +163,12 @@ public class MappingExpressionUtils
 			assert subPlansForVisitedOp != null;
 			assert subPlansForVisitedOp.size() == 1;
 
-			final String rootOpAsString = "Extend (" + idForVisitedOp + ")";
-			final String prop = op.getAttribute() + " -> " + op.getExtendExpression().toString();
+			final String rootOpAsString = "Extend (" + exprOfVisitedOp.getID() + ")";
+			final String propSchema = "schema: " + exprOfVisitedOp.getSchema().toString();
+			final String propAssgn = "assignment: " + op.getAttribute() + " -> " + op.getExtendExpression().toString();
 
 			ppOfVisitedOp = new PrintablePlan( rootOpAsString,
-			                                   List.of(prop),
+			                                   List.of(propSchema, propAssgn),
 			                                   subPlansForVisitedOp );
 		}
 
@@ -171,11 +177,12 @@ public class MappingExpressionUtils
 			assert subPlansForVisitedOp != null;
 			assert subPlansForVisitedOp.size() == 1;
 
-			final String rootOpAsString = "Project (" + idForVisitedOp + ")";
-			final String prop = "P: " + op.getP().toString();
+			final String rootOpAsString = "Project (" + exprOfVisitedOp.getID() + ")";
+			final String propSchema = "schema: " + exprOfVisitedOp.getSchema().toString();
+			final String propP = "P: " + op.getP().toString();
 
 			ppOfVisitedOp = new PrintablePlan( rootOpAsString,
-			                                   List.of(prop),
+			                                   List.of(propSchema, propP),
 			                                   subPlansForVisitedOp );
 		}
 
@@ -184,10 +191,29 @@ public class MappingExpressionUtils
 			assert subPlansForVisitedOp != null;
 			assert subPlansForVisitedOp.size() == 2;
 
-			final String rootOpAsString = "Join (" + idForVisitedOp + ")";
+			final String rootOpAsString = "Join (" + exprOfVisitedOp.getID() + ")";
+
+			final List<String> props = new ArrayList<>();
+			props.add( "schema: " + exprOfVisitedOp.getSchema().toString() );
+
+			final Iterator<Pair<String,String>> it = op.getJ().iterator();
+			if ( ! it.hasNext() ) {
+				props.add( "join conditions: none" );
+			}
+			else {
+				final Pair<String,String> firstJC = it.next();
+				if ( it.hasNext() )
+					props.add( "join conditions: " + firstJC.getLeft() + " = " + firstJC.getRight() );
+				else
+					props.add( "join condition: " + firstJC.getLeft() + " = " + firstJC.getRight() );
+				while ( it.hasNext() ) {
+					final Pair<String,String> nexttJC = it.next();
+					props.add( "                 " + nexttJC.getLeft() + " = " + nexttJC.getRight() );
+				}
+			}
 
 			ppOfVisitedOp = new PrintablePlan( rootOpAsString,
-			                                   null, // no properties
+			                                   props,
 			                                   subPlansForVisitedOp );
 		}
 
@@ -196,10 +222,11 @@ public class MappingExpressionUtils
 			assert subPlansForVisitedOp != null;
 			assert subPlansForVisitedOp.size() > 0;
 
-			final String rootOpAsString = "Union (" + idForVisitedOp + ")";
+			final String rootOpAsString = "Union (" + exprOfVisitedOp.getID() + ")";
+			final String propSchema = "schema: " + exprOfVisitedOp.getSchema().toString();
 
 			ppOfVisitedOp = new PrintablePlan( rootOpAsString,
-			                                   null, // no properties
+			                                   List.of(propSchema),
 			                                   subPlansForVisitedOp );
 		}
 	}

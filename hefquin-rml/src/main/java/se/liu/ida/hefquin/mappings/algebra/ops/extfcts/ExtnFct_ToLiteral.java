@@ -40,8 +40,12 @@ public class ExtnFct_ToLiteral implements ExtensionFunction
 			final RDFDatatype dtArg1 = args[0].getLiteralDatatype();
 			final RDFDatatype dt = NodeFactory.getType( args[1].getURI() );
 
+			// Special case: if the given literal happens to have the
+			// given datatype, then we can return the literal as is.
+			if ( dtArg1.equals(dt) )
+				return args[0];
+
 			if (    dtArg1.equals(XSDDatatype.XSDstring)
-			     || dtArg1.equals(dt)                     // first extra case
 			     || dt.equals(XSDDatatype.XSDstring) ) {  // second extra case
 				final String lex = args[0].getLiteralLexicalForm();
 
