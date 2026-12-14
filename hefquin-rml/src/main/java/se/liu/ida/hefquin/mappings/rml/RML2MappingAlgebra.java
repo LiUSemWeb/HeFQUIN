@@ -84,9 +84,7 @@ public class RML2MappingAlgebra
 			pm = ModelUtils.getSingleMandatoryResourceProperty( pom, RMLVocab.predicateMap );
 			om = ModelUtils.getSingleMandatoryResourceProperty( pom, RMLVocab.objectMap );
 
-			final Resource gm1 = ModelUtils.getSingleOptionalResourceProperty(sm, RMLVocab.graphMap);
-			final Resource gm2 = ModelUtils.getSingleOptionalResourceProperty(pom, RMLVocab.graphMap);
-			gm = (gm1 != null) ? gm1 : (gm2 != null) ? gm2 : null;
+			gm = ModelUtils.getSingleOptionalResourceProperty(sm, RMLVocab.graphMap);
 
 			ptm = ModelUtils.getSingleOptionalResourceProperty( om, RMLVocab.parentTriplesMap );
 			final Resource jc  = ModelUtils.getSingleOptionalResourceProperty( om, RMLVocab.joinCondition );
