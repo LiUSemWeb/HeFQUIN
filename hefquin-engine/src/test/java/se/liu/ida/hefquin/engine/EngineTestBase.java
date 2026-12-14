@@ -213,7 +213,11 @@ public abstract class EngineTestBase
 		protected final Graph data;
 
 		public FederationMemberBaseForTest( final Graph data ) {
-			super( NodeFactory.createURI("http://example.org/fm"), null );
+			this( data, "http://example.org/fm" );
+		}
+
+		public FederationMemberBaseForTest( final Graph data, final String serviceURI ) {
+			super( NodeFactory.createURI(serviceURI), null );
 			this.data = data;
 		}
 
@@ -329,8 +333,8 @@ public abstract class EngineTestBase
 
 	public static class TPFServerForTest extends FederationMemberBaseForTest implements TPFServer
 	{
-		public TPFServerForTest() { this(null); }
-		public TPFServerForTest( final Graph data ) { super(data); }
+		public TPFServerForTest() { this(null, "http://example.org/tpf"); }
+		public TPFServerForTest( final Graph data, final String serviceURI ) { super(data, serviceURI); }
 
 		@Override
 		public VocabularyMapping getVocabularyMapping() { return null; }
@@ -349,8 +353,8 @@ public abstract class EngineTestBase
 
 	public static class BRTPFServerForTest extends FederationMemberBaseForTest implements BRTPFServer
 	{
-		public BRTPFServerForTest() { this(null); }
-		public BRTPFServerForTest( final Graph data ) { super(data); }
+		public BRTPFServerForTest() { this(null, "http://example.org/brtpf"); }
+		public BRTPFServerForTest( final Graph data, final String serviceURI ) { super(data, serviceURI); }
 
 		@Override
 		public VocabularyMapping getVocabularyMapping() { return null; }
@@ -511,7 +515,7 @@ public abstract class EngineTestBase
 		final VocabularyMapping vm;
 
 		public BRTPFServerWithVocabularyMappingForTest(Graph data, VocabularyMapping vocabularyMapping) {
-			super(data);
+			super(data, "http://example.org/fm");
 			vm = vocabularyMapping;
 		}
 

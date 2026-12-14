@@ -37,7 +37,8 @@ public class FederationCatalogImpl implements FederationCatalog
 	}
 
 	@Override
-	public void addFederationMember( final String uri, final FederationMember fm ) {
+	public void addFederationMember( final FederationMember fm ) {
+		final String uri = fm.getServiceURI();
 		if ( membersByURI.containsKey(uri) )
 			throw new IllegalArgumentException( "The federation catalog already contains a member with service URI: " + uri );
 

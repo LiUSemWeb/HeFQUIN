@@ -12,15 +12,15 @@ public interface FederationCatalog
 	Set<FederationMember> getAllFederationMembers();
 
 	/**
-	 * Returns the federation member identified by the given URI, or null if no
+	 * Returns the federation member with the given service URI, or null if no
 	 * such federation member exists in this catalog.
 	 */
-	FederationMember getFederationMemberByURI( String uri );
+	FederationMember getFederationMemberByURI( String serviceURI );
 
 	/**
-	 * Adds the given federation member to this catalog, identified by the given URI.
+	 * Adds the given federation member to this catalog, identified by the URI stored in the federation member itself.
 	 * The member is also added to the set of all federation members maintained by this catalog.
 	 * @throws IllegalArgumentException if a federation member with the given URI already exists in this catalog.
 	 */
-	void addFederationMember( String uri, FederationMember fm ) throws IllegalArgumentException;
+	void addFederationMember( FederationMember fm ) throws IllegalArgumentException;
 }

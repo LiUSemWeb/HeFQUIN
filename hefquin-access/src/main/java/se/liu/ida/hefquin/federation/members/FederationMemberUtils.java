@@ -39,12 +39,12 @@ public class FederationMemberUtils
 		if ( URIUtils.tryParseExpectedURI(serviceURI) == null )
 			return null;
 
-		if ( ! FederationMemberUtils.isSPARQLEndpoint(serviceURI) )
+		fm = tryGetSPARQLEndpoint(serviceURI);
+		if ( fm == null )
 			return null;
 
-		fm = new SPARQLEndpointImpl( NodeFactory.createURI(serviceURI), serviceURI, null, null );
 		try {
-			fedCatalog.addFederationMember(serviceURI, fm);
+			fedCatalog.addFederationMember(fm);
 		}
 		catch ( final IllegalArgumentException e ) {
 			// Another thread may have added the member in the meantime.
@@ -59,26 +59,28 @@ public class FederationMemberUtils
 	 * endpoint by executing an ASK query against it.
 	 *
 	 * @param serviceURI the URI of the service to check
-	 * @return true if the ASK query is executed successfully and the response
-	 *         contains one solution mapping; false if the request fails, the
-	 *         response is defective, or the ASK query returns an empty result.
+	 * @return the discovered SPARQL endpoint if the request succeeds and the
+	 *         response contains one solution mapping; null otherwise
 	 */
-	public static boolean isSPARQLEndpoint( final String serviceURI ) {
+	public static SPARQLEndpoint tryGetSPARQLEndpoint( final String serviceURI ) {
 		final SPARQLEndpoint fm = new SPARQLEndpointImpl(NodeFactory.createURI(serviceURI), serviceURI, null, null);
 
 		final Query query = QueryFactory.create("ASK {}");
 		final SPARQLRequest req = new SPARQLRequestImpl(new SPARQLQueryImpl(query));
 
 		final SPARQLRequestProcessor processor = new SPARQLRequestProcessorImpl();
-		final SolMapsResponse response = processor.performAskRequest(req, fm);
+		final SolMapsResponse response = processor.performRequest(req, fm);
 
 		try {
-			return ! response.isError()
+			if (   ! response.isError()
 				&& ! response.isDefective()
-				&&   response.getSize() > 0;
+				&&   response.getSize() > 0 )
+				return fm;
 		}
 		catch ( final UnsupportedOperationDueToRetrievalError e ) {
-			return false;
+			return null;
 		}
+
+		return null;
 	}
 }

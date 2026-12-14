@@ -1,6 +1,5 @@
 package se.liu.ida.hefquin.federation.members.impl;
 
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -13,14 +12,14 @@ public class FederationMemberUtilsTest extends FederationTestBase
 	@Test
 	public void federationMemberIsSPARQLEndpoint() {
 		if ( ! skipLiveWebTests ) {
-			assertTrue( FederationMemberUtils.isSPARQLEndpoint("https://dbpedia.org/sparql") );
+			assertTrue( FederationMemberUtils.tryGetSPARQLEndpoint("https://dbpedia.org/sparql") != null );
 		}
 	}
 
 	@Test
 	public void federationMemberIsNotSPARQLEndpoint() {
 		if ( ! skipLiveWebTests ) {
-			assertFalse( FederationMemberUtils.isSPARQLEndpoint("<http://example.com>") );
+			assertTrue( FederationMemberUtils.tryGetSPARQLEndpoint("http://example.com") == null );
 		}
 	}
 }

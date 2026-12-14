@@ -115,7 +115,7 @@ public class ExecOpIndexNestedLoopsJoinTPFTest extends TestsForTPAddAlgorithms<T
 
 	@Override
 	protected TPFServer createFedMemberForTest( final Graph dataForMember ) {
-		return new TPFServerForTest(dataForMember);
+		return new TPFServerForTest(dataForMember, "http://example.org/tpf");
 	}
 
 	@Override

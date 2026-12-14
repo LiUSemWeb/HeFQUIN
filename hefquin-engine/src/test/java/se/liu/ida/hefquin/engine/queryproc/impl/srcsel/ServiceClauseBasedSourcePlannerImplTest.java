@@ -40,11 +40,11 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void oneTPFoneTriplePattern() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "SERVICE <http://example.org> { ?x <http://example.org/p> ?y }"
+				+ "SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y }"
 				+ "}";
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addFederationMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -64,11 +64,11 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void oneBRTPFtwoTriplePatterns() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "SERVICE <http://example.org> { ?x <http://example.org/p1> ?y; <http://example.org/p2> ?z }"
+				+ "SERVICE <http://example.org/brtpf> { ?x <http://example.org/p1> ?y; <http://example.org/p2> ?z }"
 				+ "}";
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addFederationMember( "http://example.org", new BRTPFServerForTest() );
+		fedCat.addFederationMember( new BRTPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -120,8 +120,8 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 				+ "}";
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addFederationMember( "http://example.org/tpf1", new TPFServerForTest() );
-		fedCat.addFederationMember( "http://example.org/tpf2", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest(null, "http://example.org/tpf1") );
+		fedCat.addFederationMember( new TPFServerForTest(null, "http://example.org/tpf2") );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -156,13 +156,13 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void optionalOutsideService() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> { ?x <http://example.org/p> ?y }"
+				+ "  SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y }"
 				+ "  OPTIONAL"
-				+ "  { SERVICE <http://example.org> { ?z <http://example.org/q> ?y } }"
+				+ "  { SERVICE <http://example.org/tpf> { ?z <http://example.org/q> ?y } }"
 				+ "}";
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addFederationMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -195,13 +195,13 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void optionalInsideServiceTPF() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> {"
+				+ "  SERVICE <http://example.org/tpf> {"
 				+ "    { ?x <http://example.org/p> ?y } OPTIONAL { ?z <http://example.org/q> ?y }"
 				+ "  }"
 				+ "}";
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addFederationMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -234,13 +234,13 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void optionalInsideServiceSPARQL() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> {"
+				+ "  SERVICE <http://example.org/fm> {"
 				+ "    { ?x <http://example.org/p> ?y } OPTIONAL { ?z <http://example.org/q> ?y }"
 				+ "  }"
 				+ "}";
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addFederationMember( "http://example.org", new SPARQLEndpointForTest() );
+		fedCat.addFederationMember( new SPARQLEndpointForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -267,15 +267,15 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void optionalSequence() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> { ?x <http://example.org/p> ?y }"
+				+ "  SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y }"
 				+ "  OPTIONAL"
-				+ "  { SERVICE <http://example.org> { ?z <http://example.org/q> ?y } }"
+				+ "  { SERVICE <http://example.org/tpf> { ?z <http://example.org/q> ?y } }"
 				+ "  OPTIONAL"
-				+ "  { SERVICE <http://example.org> { ?v <http://example.org/r> ?y } }"
+				+ "  { SERVICE <http://example.org/tpf> { ?v <http://example.org/r> ?y } }"
 				+ "}";
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addFederationMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -318,16 +318,16 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void optionalNesting() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> { ?x <http://example.org/p> ?y }"
+				+ "  SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y }"
 				+ "  OPTIONAL {"
-				+ "    SERVICE <http://example.org> { ?z <http://example.org/q> ?y }"
+				+ "    SERVICE <http://example.org/tpf> { ?z <http://example.org/q> ?y }"
 				+ "    OPTIONAL"
-				+ "    { SERVICE <http://example.org> { ?v <http://example.org/r> ?y } }"
+				+ "    { SERVICE <http://example.org/tpf> { ?v <http://example.org/r> ?y } }"
 				+ "  }"
 				+ "}";
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addFederationMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
