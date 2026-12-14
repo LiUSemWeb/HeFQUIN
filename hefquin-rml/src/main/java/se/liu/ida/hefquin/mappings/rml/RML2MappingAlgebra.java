@@ -74,35 +74,26 @@ public class RML2MappingAlgebra
 		// (In contrast to Algorithm 1, we start by getting the term maps
 		//  of the given triples map, because we can use these directly when
 		//  extracting the queries in our implementation of Algorithm 2.
-		//  Additionally, we also check for a possible graph map, a parent
-		//  triples map, and the child and parent map of the corresponding
-		//  join condition.)
-		final Resource sm, pm, om, ptm, gm, jccm, jcpm;
+		//  Additionally, we also check for a possible parent triples map and
+		// a possible graph map.)
+		final Resource sm, pm, om, ptm, gm;
 		try {
 			sm = ModelUtils.getSingleMandatoryResourceProperty( tm, RMLVocab.subjectMap );
 			final Resource pom = ModelUtils.getSingleMandatoryResourceProperty( tm, RMLVocab.predicateObjectMap );
 			pm = ModelUtils.getSingleMandatoryResourceProperty( pom, RMLVocab.predicateMap );
 			om = ModelUtils.getSingleMandatoryResourceProperty( pom, RMLVocab.objectMap );
 
-			gm = ModelUtils.getSingleOptionalResourceProperty(sm, RMLVocab.graphMap);
-
 			ptm = ModelUtils.getSingleOptionalResourceProperty( om, RMLVocab.parentTriplesMap );
-			final Resource jc  = ModelUtils.getSingleOptionalResourceProperty( om, RMLVocab.joinCondition );
-			if ( jc != null ) {
-				jccm = ModelUtils.getSingleMandatoryResourceProperty( jc, RMLVocab.childMap );
-				jcpm = ModelUtils.getSingleMandatoryResourceProperty( jc, RMLVocab.parentMap );
-			}
-			else {
-				jccm  = jcpm = null;
-			}
+			gm = ModelUtils.getSingleOptionalResourceProperty( sm, RMLVocab.graphMap );
+
 		}
 		catch ( final IllegalArgumentException e ) {
 			throw new RMLParserException( e.getMessage() );
 		}
 
 		// line 4 of Algorithm 1
-		final Set<String> queryStrings = extractQueries(sm, pm, om, jccm, jcpm);
-		final Map<String, String> PwithStrings = createPwithStrings(queryStrings);
+		final Set<String> queryStrings = extractQueries(tm, sm, pm, om);
+		final Map<String, String> PwithStrings = createPwithStrings(queryStrings, "a");
 		final Map<String, JsonPathQuery> P = createP(PwithStrings, tm);
 		final MappingOperator extractOp = new MappingOpExtractJSON(
 				createSourceReference(tm, mappingDir),
@@ -126,24 +117,20 @@ public class RML2MappingAlgebra
 		final MappingOperator extendOp2 = new MappingOpExtend( pExt, MappingRelation.pAttr );
 		expr = MappingExpressionFactory.create(extendOp2, expr);
 
-		// lines 10-22 of Algorithm 1
+		// lines 11-22 of Algorithm 1
 		if ( ptm != null ) {
 			// lines 12-20 of Algorithm 1
-			final Resource ptm_sm, ptm_pm, ptm_om;
+			final Resource ptm_sm;
 			try {
-				ptm_sm = ModelUtils.getSingleMandatoryResourceProperty( tm, RMLVocab.subjectMap );
-				final Resource pom = ModelUtils.getSingleMandatoryResourceProperty( tm, RMLVocab.predicateObjectMap );
-				ptm_pm = ModelUtils.getSingleMandatoryResourceProperty( pom, RMLVocab.predicateMap );
-				ptm_om = ModelUtils.getSingleMandatoryResourceProperty( pom, RMLVocab.objectMap );
+				ptm_sm = ModelUtils.getSingleMandatoryResourceProperty( ptm, RMLVocab.subjectMap );
 			}
 			catch ( final IllegalArgumentException e ) {
 				throw new RMLParserException( e.getMessage() );
 			}
 
 			// - line 12
-			final Set<String> queryStrings2 = extractQueries( ptm_sm, ptm_pm, ptm_om,
-			                                                  null, null );
-			final Map<String, String> PwithStrings2 = createPwithStrings(queryStrings2);
+			final Set<String> queryStrings2 = extractQueries(ptm, ptm_sm, null, null);
+			final Map<String, String> PwithStrings2 = createPwithStrings(queryStrings2, "b");
 			final Map<String, JsonPathQuery> P2 = createP(PwithStrings2, ptm);
 			final MappingOperator extractOp2 = new MappingOpExtractJSON(
 					createSourceReference(ptm, mappingDir),
@@ -154,28 +141,39 @@ public class RML2MappingAlgebra
 			// - line 13
 			final List<Pair<String,String>> J = new ArrayList<>();
 
+			// data structure needed for the following steps
+			// (maps query strings to attributes)
+			final Map<String, String> reversePwithStrings2 = createReverseP(PwithStrings2);
+
 			// -line 14-17
-			final StmtIterator it = om.listProperties( RMLVocab.joinCondition );
-			while ( it.hasNext() ) {
-				final RDFNode o = it.next().getObject();
+			final StmtIterator itJC = om.listProperties( RMLVocab.joinCondition );
+			while ( itJC.hasNext() ) {
+				final RDFNode o = itJC.next().getObject();
 				if ( ! o.isResource() )
 					throw new RMLParserException("There is a triples map (" + tm.toString() + ") with an rml:joinCondition that is not a resource (IRI or bnode).");
 
-				// - lines 15-16
+				// - lines 15-16 (but adapted to the new version of RML where
+				//                rml:child and rml:parent are only shortcuts)
 				final Resource jc = o.asResource();
+				final Resource jccm = ModelUtils.getSingleMandatoryResourceProperty( jc, RMLVocab.childMap );
+				final Resource jcpm = ModelUtils.getSingleMandatoryResourceProperty( jc, RMLVocab.parentMap );
+
 				final Literal c, p;
 				try {
-					c = ModelUtils.getSingleMandatoryLiteralProperty(jc, RMLVocab.child);
-					p = ModelUtils.getSingleMandatoryLiteralProperty(jc, RMLVocab.parent);
+					c = ModelUtils.getSingleMandatoryLiteralProperty(jccm, RMLVocab.reference);
+					p = ModelUtils.getSingleMandatoryLiteralProperty(jcpm, RMLVocab.reference);
 				}
 				catch ( final IllegalArgumentException e ) {
 					throw new RMLParserException( e.getMessage() );
 				}
 
 				final String cAttr = reversePwithStrings.get( c.getLexicalForm() );
-				final String pAttr = reversePwithStrings.get( p.getLexicalForm() );
-				if ( cAttr == null || pAttr == null )
-					throw new IllegalArgumentException(); // this shouldn't happen
+				final String pAttr = reversePwithStrings2.get( p.getLexicalForm() );
+
+				if ( cAttr == null  )
+					throw new IllegalArgumentException("No attribute for the following child-map query (which shouldn't happen): " + c.getLexicalForm() );
+				if ( pAttr == null )
+					throw new IllegalArgumentException("No attribute for the following parent-map query (which shouldn't happen): " + p.getLexicalForm() );
 
 				// - line 17
 				J.add( Pair.create(cAttr,pAttr) );
@@ -196,7 +194,6 @@ public class RML2MappingAlgebra
 			}
 
 			// - line 20
-			final Map<String, String> reversePwithStrings2 = createReverseP(PwithStrings2);
 			final ExtendExpression oExt = createExtendExpression( sptm, baseIRI,
 			                                                      reversePwithStrings2 );
 			final MappingOperator extendOp3 = new MappingOpExtend( oExt, MappingRelation.oAttr );
@@ -317,41 +314,77 @@ public class RML2MappingAlgebra
 	/**
 	 * This function implements lines 1-10 of Algorithm 2 of the paper.
 	 *
-	 * @param sm - the subject map of a triples map
-	 * @param pm - the predicate map of the same triples map
-	 * @param om - the object map of the same triples map
-	 * @param jccm - the child map of om, may be {@code null}
-	 * @param jcpm - the parent map of om, may be {@code null}
+	 * @param tm - a triples map
+	 * @param sm - the subject map of tm
+	 * @param pm - the predicate map of tm, may be {@code null}
+	 * @param om - the object map of tm, may be {@code null}
 	 * @return
 	 */
-	public static Set<String> extractQueries( final Resource sm,
+	public static Set<String> extractQueries( final Resource tm,
+	                                          final Resource sm,
 	                                          final Resource pm,
-	                                          final Resource om,
-	                                          final Resource jccm,
-	                                          final Resource jcpm )
+	                                          final Resource om )
+			throws RMLParserException
 	{
 		final Set<String> queries = new HashSet<>();
 
 		// lines 3-4 of Algorithm 2
 		extractQueriesOfReferenceValuedExprMap(sm, queries);
-		extractQueriesOfReferenceValuedExprMap(pm, queries);
-		extractQueriesOfReferenceValuedExprMap(om, queries);
+		if ( pm != null ) extractQueriesOfReferenceValuedExprMap(pm, queries);
+		if ( om != null ) extractQueriesOfReferenceValuedExprMap(om, queries);
 
 		// lines 5-6 of Algorithm 2
 		extractQueriesOfTemplateValuedExprMap(sm, queries);
-		extractQueriesOfTemplateValuedExprMap(pm, queries);
-		extractQueriesOfTemplateValuedExprMap(om, queries);
+		if ( pm != null ) extractQueriesOfTemplateValuedExprMap(pm, queries);
+		if ( om != null ) extractQueriesOfTemplateValuedExprMap(om, queries);
 
-		if ( jccm != null ) {
-			// lines 7 and 9-10 of Algorithm 2
-			extractQueriesOfReferenceValuedExprMap(jccm, queries);
-			extractQueriesOfTemplateValuedExprMap(jccm, queries);
+		// lines 7 and 9-10 of Algorithm 2
+		if ( om != null ) {
+			final StmtIterator itJC = om.listProperties( RMLVocab.joinCondition );
+			while ( itJC.hasNext() ) {
+				final RDFNode o = itJC.next().getObject();
+				if ( ! o.isResource() )
+					throw new RMLParserException("There is a triples map (" + tm.toString() + ") with an rml:joinCondition that is not a resource (IRI or bnode).");
+
+				final Resource jc = o.asResource();
+				final Resource jccm;
+				try {
+					// - line 7
+					jccm = ModelUtils.getSingleMandatoryResourceProperty( jc, RMLVocab.childMap );
+				}
+				catch ( final IllegalArgumentException e ) {
+					throw new RMLParserException( e.getMessage() );
+				}
+
+				// - lines 9-10
+				extractQueriesOfReferenceValuedExprMap(jccm, queries);
+				extractQueriesOfTemplateValuedExprMap(jccm, queries);
+			}
 		}
 
-		if ( jcpm != null ) {
-			// lines 8 and 9-10 of Algorithm 2
-			extractQueriesOfReferenceValuedExprMap(jcpm, queries);
-			extractQueriesOfTemplateValuedExprMap(jcpm, queries);
+		// lines 8 and 9-10 of Algorithm 2
+		final StmtIterator itCTMs = tm.getModel().listStatements(null, RMLVocab.parentTriplesMap, tm);
+		while ( itCTMs.hasNext() ) {
+			final StmtIterator itJC = itCTMs.next().getSubject().listProperties( RMLVocab.joinCondition );
+			while ( itJC.hasNext() ) {
+				final RDFNode o = itJC.next().getObject();
+				if ( ! o.isResource() )
+					throw new RMLParserException("There is a triples map (" + tm.toString() + ") with an rml:joinCondition that is not a resource (IRI or bnode).");
+
+				final Resource jc = o.asResource();
+				final Resource jcpm;
+				try {
+					// - line 8
+					jcpm = ModelUtils.getSingleMandatoryResourceProperty( jc, RMLVocab.parentMap );
+				}
+				catch ( final IllegalArgumentException e ) {
+					throw new RMLParserException( e.getMessage() );
+				}
+
+				// - lines 9-10
+				extractQueriesOfReferenceValuedExprMap(jcpm, queries);
+				extractQueriesOfTemplateValuedExprMap(jcpm, queries);
+			}
 		}
 
 		return queries;
@@ -404,13 +437,15 @@ public class RML2MappingAlgebra
 	 * concrete query objects.
 	 *
 	 * @param queries
+	 * @param attrNamePrefix - to be used for creating the names of the attributes
 	 * @return
 	 */
-	public static Map<String, String> createPwithStrings( final Set<String> queries ) {
+	public static Map<String, String> createPwithStrings( final Set<String> queries,
+	                                                      final String attrNamePrefix ) {
 		final Map<String, String> PwithStrings = new HashMap<>();
 		int i = 1;
 		for ( final String queryString : queries ) {
-			final String a = "a" + i; // fresh attribute name
+			final String a = attrNamePrefix + i; // fresh attribute name
 			PwithStrings.put(a, queryString);
 			i++;
 
@@ -627,7 +662,7 @@ public class RML2MappingAlgebra
 				final String querySubString = t.substring(idx1+1, idx2);
 				final String attr = reverseP.get(querySubString);
 				if ( attr == null )
-					throw new IllegalArgumentException(); // this shouldn't happen
+					throw new IllegalArgumentException("One of the query strings (" +querySubString + ") is not in the reverse-of-P mapping: " + reverseP); // this shouldn't happen
 
 				subExpressions.add( new ExtendExprAttribute(attr) );
 
