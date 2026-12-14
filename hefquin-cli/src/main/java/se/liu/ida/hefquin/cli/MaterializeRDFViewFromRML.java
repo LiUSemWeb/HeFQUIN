@@ -25,7 +25,6 @@ import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.sys.JenaSystem;
-import org.apache.jena.vocabulary.RDF;
 
 import com.jayway.jsonpath.JsonPathException;
 
@@ -200,7 +199,7 @@ public class MaterializeRDFViewFromRML extends CmdGeneral
 	                     final OutputStream out,
 	                     final OutputStream mappingExpressionOutput,
 	                     final OutputStream mappingExpressionFileOutput ) {
-		final ResIterator iter = rmlDescr.listResourcesWithProperty( RDF.type, RMLVocab.TriplesMap );
+		final ResIterator iter = rmlDescr.listResourcesWithProperty( RMLVocab.predicateObjectMap );
 		final List<MappingExpression> trMaps = new ArrayList<>();
 		final File rdfFile = (new File( getValue(argRdfFile) )).getAbsoluteFile();
 		final File mappingDir = rdfFile.getParentFile();
@@ -214,6 +213,7 @@ public class MaterializeRDFViewFromRML extends CmdGeneral
 				                                    mappingDir );
 			}
 			catch ( final RMLParserException e ) {
+				//e.printStackTrace();
 				cmdError("There is a problem in the RML mapping: " +  e.getMessage(), true );
 				return;
 			}
