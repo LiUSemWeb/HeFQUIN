@@ -37,9 +37,9 @@
             The core functionality of the <code>hefquin-rmlmat</code> program is to read an RDF file that describes an RML mapping, to apply this mapping to the source data files mentioned in the mapping, and to print out the RDF data produced by the previous step. For the moment, only JSON files are supported as source data files.
         </p>
         <p>
-            You can use the program as follows, assuming the file that contains your RML mapping is called <code>MyMapping.ttl</code>, and assuming that you have <a href="programs.html">added the HeFQUIN programs to your <code>PATH</code></a> (otherwise, enter the directory in which you have unpacked the HeFQUIN release and replace <code>hefquin-rmlmat</code> by <code>bin/hefquin-rmlmat</code>). When using the program in this way, the resulting RDF data will be written to stdout.
+            You can use the program as follows, assuming the file that contains the RML mapping is <code>examples/ExampleRMLMapping.ttl</code>, and assuming that you have <a href="programs.html">added the HeFQUIN programs to your <code>PATH</code></a> (otherwise, enter the directory in which you have unpacked the HeFQUIN release and replace <code>hefquin-rmlmat</code> by <code>bin/hefquin-rmlmat</code>). When using the program in this way, the resulting RDF data will be written to stdout.
         </p>
-        <pre><code class="language-bash">hefquin-rmlmat --mapping MyMapping.ttl</code></pre>
+        <pre><code class="language-bash">hefquin-rmlmat --mapping examples/ExampleRMLMapping.ttl</code></pre>
         <p>
             Further arguments can be passed to the program, which are described in detail below. You can also have the list of supported arguments printed by executing the program with the argument <code>--help</code>.
         </p>
