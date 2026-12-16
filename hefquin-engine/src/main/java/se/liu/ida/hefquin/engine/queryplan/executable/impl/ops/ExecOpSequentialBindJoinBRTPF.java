@@ -83,7 +83,7 @@ public class ExecOpSequentialBindJoinBRTPF
 			final int batchSize,
 			final boolean collectExceptions,
 			final QueryPlanningInfo qpInfo ) {
-		super( tp, tp.getAllMentionedVariables(), fm, inputVars, useOuterJoinSemantics, mayReduce, batchSize, collectExceptions, qpInfo );
+		super( tp, tp.getExpectedVariables(), fm, inputVars, useOuterJoinSemantics, mayReduce, batchSize, collectExceptions, qpInfo );
 
 		log.debug(
 			"Initialized ExecOpSequentialBindJoinBRTPF for pattern {} on server {} (batchSize={}, outerJoin={})",
