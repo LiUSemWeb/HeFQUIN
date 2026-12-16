@@ -80,19 +80,19 @@ public class ExecOpParallelMultiwayLeftJoin extends BaseForUnaryExecOpWithCollec
 		else if ( joinVars.size() == 1 ) {
 				final Var joinVar = joinVars.get(0);
 				for( int i = 0; i < optionalParts.size(); i ++ ) {
-					indexes.add( new SolutionMappingsHashTableBasedOnOneVar(joinVar) );
+					indexes.add( new SolutionMappingsHashTableBasedOnOneVar(joinVar, mayReduce) );
 				}
 			}
 		else if ( joinVars.size() == 2 ) {
 			final Var joinVar1 = joinVars.get(0);
 			final Var joinVar2 = joinVars.get(1);
 			for( int i = 0; i < optionalParts.size(); i ++ ) {
-				indexes.add( new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2) );
+				indexes.add( new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2, mayReduce) );
 			}
 		}
 		else {
 			for( int i = 0; i < optionalParts.size(); i ++ ) {
-				indexes.add( new SolutionMappingsHashTable(joinVars) );
+				indexes.add( new SolutionMappingsHashTable(joinVars, mayReduce) );
 			}
 		}
 

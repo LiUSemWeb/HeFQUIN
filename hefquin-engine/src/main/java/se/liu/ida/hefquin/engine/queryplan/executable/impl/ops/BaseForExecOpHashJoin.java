@@ -37,18 +37,18 @@ public abstract class BaseForExecOpHashJoin extends BinaryExecutableOpBase
 		if ( certainJoinVars.size() == 1 ) {
 			final Var joinVar = certainJoinVars.iterator().next();
 			log.debug( "Using one-variable hash table for join variable {}.", joinVar );
-			_index = new SolutionMappingsHashTableBasedOnOneVar(joinVar);
+			_index = new SolutionMappingsHashTableBasedOnOneVar(joinVar, mayReduce);
 		}
 		else if ( certainJoinVars.size() == 2 ) {
 			final Iterator<Var> liVar = certainJoinVars.iterator();
 			final Var joinVar1 = liVar.next();
 			final Var joinVar2 = liVar.next();
 			log.debug( "Using two-variable hash table for join variables {}, {}.", joinVar1, joinVar2 );
-			_index = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2);
+			_index = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2, mayReduce);
 		}
 		else {
 			log.debug( "Using generic hash table for join variables {}.", certainJoinVars );
-			_index = new SolutionMappingsHashTable(certainJoinVars);
+			_index = new SolutionMappingsHashTable(certainJoinVars, mayReduce);
 		}
 
 		// Check whether there are other variables that may be relevant for

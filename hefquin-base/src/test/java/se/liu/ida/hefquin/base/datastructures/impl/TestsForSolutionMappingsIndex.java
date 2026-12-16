@@ -1,5 +1,7 @@
 package se.liu.ida.hefquin.base.datastructures.impl;
 
+import java.util.List;
+
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.sparql.core.Var;
@@ -28,58 +30,58 @@ public abstract class TestsForSolutionMappingsIndex
 	final Node z3 = NodeFactory.createURI("http://example.org/z3");
 	final Node p = NodeFactory.createURI("http://example.org/p");
 
-	protected SolutionMappingsIndex createHashTableBasedOneVar()
+	protected SolutionMappingsIndex createHashTableBasedOneVar( final boolean dropDuplicates )
 	{
-		final SolutionMappingsIndex solMHashTable = new SolutionMappingsHashTableBasedOnOneVar(var2);
-		solMHashTable.add( SolutionMappingUtils.createSolutionMapping(
-				var2, y1,
-				var3, z1) );
-		solMHashTable.add( SolutionMappingUtils.createSolutionMapping(
-				var2, y1,
-				var3, z2) );
-		solMHashTable.add( SolutionMappingUtils.createSolutionMapping(
-				var2, y2,
-				var3, z3) );
+		final SolutionMappingsIndex idx = new SolutionMappingsHashTableBasedOnOneVar(
+				var2, dropDuplicates);
 
-		return solMHashTable;
+		idx.add( SolutionMappingUtils.createSolutionMapping(var2, y1, var3, z1) );
+		idx.add( SolutionMappingUtils.createSolutionMapping(var2, y1, var3, z2) );
+		idx.add( SolutionMappingUtils.createSolutionMapping(var2, y2, var3, z3) );
+
+		return idx;
 	}
 
-	protected SolutionMappingsIndex createHashTableBasedTwoVars()
+	protected SolutionMappingsIndex createHashTableBasedTwoVars( final boolean dropDuplicates )
 	{
-		final SolutionMappingsIndex solMHashTable = new SolutionMappingsHashTableBasedOnTwoVars(var1, var2);
-		solMHashTable.add( SolutionMappingUtils.createSolutionMapping(
+		final SolutionMappingsIndex idx = new SolutionMappingsHashTableBasedOnTwoVars(
+				var1, var2, dropDuplicates);
+
+		idx.add( SolutionMappingUtils.createSolutionMapping(
 				var1, x1,
 				var2, y1,
 				var3, z1) );
-		solMHashTable.add( SolutionMappingUtils.createSolutionMapping(
+		idx.add( SolutionMappingUtils.createSolutionMapping(
 				var1, x1,
 				var2, y1,
 				var3, z2) );
-		solMHashTable.add( SolutionMappingUtils.createSolutionMapping(
+		idx.add( SolutionMappingUtils.createSolutionMapping(
 				var1, x2,
 				var2, y2,
 				var3, z2) );
 
-		return solMHashTable;
+		return idx;
 	}
 
-	protected SolutionMappingsIndex createHashTableBasedThreeVars()
+	protected SolutionMappingsIndex createHashTableBasedThreeVars( final boolean dropDuplicates )
 	{
-		final SolutionMappingsIndex solMHashTable = new SolutionMappingsHashTable(var1, var2, var3);
-		solMHashTable.add( SolutionMappingUtils.createSolutionMapping(
+		final SolutionMappingsIndex idx = new SolutionMappingsHashTable(
+				List.of(var1, var2, var3), dropDuplicates );
+
+		idx.add( SolutionMappingUtils.createSolutionMapping(
 				var1, x1,
 				var2, y1,
 				var3, z1) );
-		solMHashTable.add( SolutionMappingUtils.createSolutionMapping(
+		idx.add( SolutionMappingUtils.createSolutionMapping(
 				var1, x1,
 				var2, y1,
 				var3, z2) );
-		solMHashTable.add( SolutionMappingUtils.createSolutionMapping(
+		idx.add( SolutionMappingUtils.createSolutionMapping(
 				var1, x2,
 				var2, y2,
 				var3, z2) );
 
-		return solMHashTable;
+		return idx;
 	}
 
 }
