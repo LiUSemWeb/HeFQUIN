@@ -11,6 +11,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Example RML mapping and corresponding JSON source file added to the examples directory ([#810](https://github.com/LiUSemWeb/HeFQUIN/pull/810)).
 - New physical plan rewriting rule that removes unnecessary deduplication operators ([#779](https://github.com/LiUSemWeb/HeFQUIN/pull/779)).
 ### Changed
+- Extend hash indexes for solution mappings with option for enforcing set semantics ([#812](https://github.com/LiUSemWeb/HeFQUIN/pull/812)).
 - Minor extension of the printing functionality for (RML-based) mapping expressions ([#810](https://github.com/LiUSemWeb/HeFQUIN/pull/810)).
 ### Planned for Next Release
 - SHACL shapes for the federation description vocabulary ([#537](https://github.com/LiUSemWeb/HeFQUIN/issues/537)).
