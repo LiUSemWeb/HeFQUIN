@@ -1,7 +1,8 @@
 package se.liu.ida.hefquin.base.datastructures.impl;
 
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Collection;
+import java.util.HashSet;
 
 import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.core.Var;
@@ -13,10 +14,28 @@ import se.liu.ida.hefquin.base.data.SolutionMapping;
  * can be used for cases in which ALL indexed solution mappings should be
  * returned as join partners. This is useful for joins between subpatterns
  * that do not have any variable in common (i.e., no join variables).
+ *
+ * When creating this index, it is possible to choose between two options
+ * for handling duplicates when solution mappings are added to the index:
+ * One options is to add any given solution mapping, no matter whether
+ * that solution mapping is a duplicate of an earlier-added solution
+ * mapping or not. The other option is to ignore duplicates; i.e., for
+ * any given solution mapping, add this solution mapping to the index
+ * only if it is not a duplicate of an earlier-added solution mapping.
+ * Hence, by using the first option, the index can cover a multiset of
+ * solution mappings, whereas the second option can be used to enforce
+ * set semantics.
  */
 public class SolutionMappingsIndexNoJoinVars extends SolutionMappingsIndexBase
 {
-	protected final List<SolutionMapping> indexedSolMaps = new ArrayList<>();
+	protected final Collection<SolutionMapping> indexedSolMaps;
+
+	public SolutionMappingsIndexNoJoinVars( final boolean dropDuplicates ) {
+		if ( dropDuplicates )
+			indexedSolMaps = new HashSet<>();
+		else
+			indexedSolMaps = new ArrayList<>();
+	}
 
 	@Override
 	public boolean add( final SolutionMapping sm ) {
