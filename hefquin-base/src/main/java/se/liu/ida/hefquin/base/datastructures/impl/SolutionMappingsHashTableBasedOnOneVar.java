@@ -12,10 +12,21 @@ import se.liu.ida.hefquin.base.data.utils.SolutionMappingsIteratorOverCollection
 import java.util.*;
 
 /**
- * This is a hash table based implementation of {@link SolutionMappingsIndex}
+ * This is a hash-table-based implementation of {@link SolutionMappingsIndex}
  * that can be used for indexes that are built on one query variable and that
  * are meant to be used for cases in which adding and probing into the index
  * may not happen concurrently.
+ *
+ * When creating this index, it is possible to choose between two options
+ * for handling duplicates when solution mappings are added to the index:
+ * One options is to add any given solution mapping, no matter whether
+ * that solution mapping is a duplicate of an earlier-added solution
+ * mapping or not. The other option is to ignore duplicates; i.e., for
+ * any given solution mapping, add this solution mapping to the index
+ * only if it is not a duplicate of an earlier-added solution mapping.
+ * Hence, by using the first option, the index can cover a multiset of
+ * solution mappings, whereas the second option can be used to enforce
+ * set semantics.
  *
  * As mentioned above, this implementation assumes that adding and probing
  * into the index may not happen concurrently. Based on this assumption,
@@ -42,9 +53,12 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
 {
     protected final Map<Node, List<SolutionMapping>> map = new HashMap<>();
     protected final Var joinVar;
+    protected final boolean dropDuplicates;
 
-    public SolutionMappingsHashTableBasedOnOneVar(final Var joinVar) {
+    public SolutionMappingsHashTableBasedOnOneVar( final Var joinVar,
+                                                   final boolean dropDuplicates ) {
         this.joinVar = joinVar;
+        this.dropDuplicates = dropDuplicates;
     }
 
     @Override
@@ -88,12 +102,19 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
     public boolean add( final SolutionMapping e ) {
         final Node valKeys = getVarKey(e);
 
-        if (valKeys != null ){
+        if ( valKeys != null ){
             List<SolutionMapping> solMapList = map.get(valKeys);
-            if ( solMapList == null) {
+            if ( solMapList == null ) {
                 solMapList = new ArrayList<>();
                 map.put(valKeys, solMapList);
             }
+            else if ( dropDuplicates && solMapList.contains(e) ) {
+                // Ignore the given solution mapping if it is a duplicate
+                // of an earlier-added solution mapping and we are in the
+                // drop-duplicates mode.
+                return false;
+            }
+
             solMapList.add(e);
             return true;
         }

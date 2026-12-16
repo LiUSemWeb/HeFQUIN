@@ -655,17 +655,17 @@ public abstract class BaseForExecOpSequentialBindJoin<
 		}
 		else if ( certainJoinVars.size() == 1 ) {
 			final Var joinVar = certainJoinVars.iterator().next();
-			fullResult = new SolutionMappingsHashTableBasedOnOneVar(joinVar);
+			fullResult = new SolutionMappingsHashTableBasedOnOneVar(joinVar, mayReduce);
 		}
 		else if ( certainJoinVars.size() == 2 ) {
 			final Iterator<Var> liVar = certainJoinVars.iterator();
 			final Var joinVar1 = liVar.next();
 			final Var joinVar2 = liVar.next();
 
-			fullResult = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2);
+			fullResult = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2, mayReduce);
 		}
 		else {
-			fullResult = new SolutionMappingsHashTable(certainJoinVars);
+			fullResult = new SolutionMappingsHashTable(certainJoinVars, mayReduce);
 		}
 
 		for ( final SolutionMapping sm : mySink.getCollectedSolutionMappings() )

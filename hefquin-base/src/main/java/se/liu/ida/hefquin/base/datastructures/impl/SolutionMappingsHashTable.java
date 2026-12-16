@@ -54,18 +54,18 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 	// TODO: can this be made more efficient?
 	protected final Map<List<Node>, List<SolutionMapping>> map = new HashMap<>();
 	protected final List<Var> joinVariables;
+	protected final boolean dropDuplicates;
 
-	public SolutionMappingsHashTable( final List<Var> joinVariables ){
+	public SolutionMappingsHashTable( final List<Var> joinVariables,
+	                                  final boolean dropDuplicates ){
 		assert ! joinVariables.isEmpty();
 		this.joinVariables = joinVariables;
+		this.dropDuplicates = dropDuplicates;
 	}
 
-	public SolutionMappingsHashTable( final Var ... vars ) {
-		this( Arrays.asList(vars) );
-	}
-
-	public SolutionMappingsHashTable( final Set<Var> joinVariables ) {
-		this( new ArrayList<>(joinVariables) );
+	public SolutionMappingsHashTable( final Set<Var> joinVariables,
+	                                  final boolean dropDuplicates ) {
+		this( new ArrayList<>(joinVariables), dropDuplicates );
 	}
 
 	@Override
@@ -116,6 +116,13 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 				solMapList = new ArrayList<>();
 				map.put(valKeys, solMapList);
 			}
+			else if ( dropDuplicates && solMapList.contains(e) ) {
+				// Ignore the given solution mapping if it is a duplicate
+				// of an earlier-added solution mapping and we are in the
+				// drop-duplicates mode.
+				return false;
+			}
+
 			solMapList.add(e);
 			return true;
 		}
