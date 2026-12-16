@@ -55,6 +55,16 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
     protected final Var joinVar;
     protected final boolean dropDuplicates;
 
+    /**
+     * @param joinVar - the variable on which this index is built
+     * @param dropDuplicates - if {@code true}, then {@link #add(SolutionMapping)}
+     *                         does not insert the given solution mapping into the
+     *                         index if the index already contains an identical
+     *                         solution mapping; if {@code false}, then the given
+     *                         solution mapping is inserted no matter whether it
+     *                         is a duplicate of an already inserted solution
+     *                         mapping or not
+     */
     public SolutionMappingsHashTableBasedOnOneVar( final Var joinVar,
                                                    final boolean dropDuplicates ) {
         this.joinVar = joinVar;
