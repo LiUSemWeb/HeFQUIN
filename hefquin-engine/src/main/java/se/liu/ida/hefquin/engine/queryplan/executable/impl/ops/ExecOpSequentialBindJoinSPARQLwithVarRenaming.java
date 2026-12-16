@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import se.liu.ida.hefquin.base.data.SolutionMapping;
 import se.liu.ida.hefquin.base.data.impl.SolutionMappingImpl;
 import se.liu.ida.hefquin.base.data.utils.SolutionMappingUtils;
+import se.liu.ida.hefquin.base.datastructures.SolutionMappingsIndex;
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
 import se.liu.ida.hefquin.base.query.VariableByBlankNodeSubstitutionException;
@@ -216,7 +217,7 @@ public class ExecOpSequentialBindJoinSPARQLwithVarRenaming
 
 	protected class MyIntermediateResultElementSink2 extends MyIntermediateResultElementSink
 	{
-		public MyIntermediateResultElementSink2( final Iterable<SolutionMapping> inputSolutionMappings ) {
+		public MyIntermediateResultElementSink2( final SolutionMappingsIndex inputSolutionMappings ) {
 			super(inputSolutionMappings);
 		}
 
@@ -229,15 +230,13 @@ public class ExecOpSequentialBindJoinSPARQLwithVarRenaming
 
 			// Resolve renamed var and merge with smFromRequest
 			final Binding renamedAndMerged = resolveRenamedVarAndMerge( smFromRequest.asJenaBinding() );
+			final SolutionMapping ram = new SolutionMappingImpl(renamedAndMerged);
 
 			log.debug( "Produced merged solution mapping from renamed binding" );
 
-			// Merge with inputSolutionMappings
-			for ( final SolutionMapping smFromInput : inputSolutionMappings ) {
-				if ( SolutionMappingUtils.compatible( smFromInput.asJenaBinding(), renamedAndMerged ) ) {
-					final Binding updatedBinding = BindingLib.merge( smFromInput.asJenaBinding(), renamedAndMerged );
-					solMapsForOutput.add( new SolutionMappingImpl(updatedBinding) );
-				}
+			// Merge with join partners in inputSolutionMappings
+			for ( final SolutionMapping jpFromInput : inputSolutionMappings.getJoinPartners(ram) ) {
+				solMapsForOutput.add( SolutionMappingUtils.merge(jpFromInput,ram) );
 			}
 		}
 	} // end of helper class MyIntermediateResultElementSink2
@@ -245,7 +244,7 @@ public class ExecOpSequentialBindJoinSPARQLwithVarRenaming
 
 	protected class MyIntermediateResultElementSinkOuterJoin2 extends MyIntermediateResultElementSinkOuterJoin
 	{
-		public MyIntermediateResultElementSinkOuterJoin2( final Iterable<SolutionMapping> inputSolutionMappings ) {
+		public MyIntermediateResultElementSinkOuterJoin2( final SolutionMappingsIndex inputSolutionMappings ) {
 			super(inputSolutionMappings);
 		}
 
@@ -258,16 +257,14 @@ public class ExecOpSequentialBindJoinSPARQLwithVarRenaming
 
 			// Resolve renamed var and merge with smFromRequest
 			final Binding renamedAndMerged = resolveRenamedVarAndMerge( smFromRequest.asJenaBinding() );
+			final SolutionMapping ram = new SolutionMappingImpl(renamedAndMerged);
 
 			log.debug( "Produced outer-join-compatible merged solution mapping" );
 
-			// Merge with inputSolutionMappings
-			for ( final SolutionMapping smFromInput : inputSolutionMappings ) {
-				if ( SolutionMappingUtils.compatible( smFromInput.asJenaBinding(), renamedAndMerged ) ) {
-					final Binding updatedBinding = BindingLib.merge( smFromInput.asJenaBinding(), renamedAndMerged );
-					solMapsForOutput.add( new SolutionMappingImpl(updatedBinding) );
-					inputSolutionMappingsWithJoinPartners.add(smFromInput);
-				}
+			// Merge with join partners in inputSolutionMappings
+			for ( final SolutionMapping jpFromInput : inputSolutionMappings.getJoinPartners(ram) ) {
+				solMapsForOutput.add( SolutionMappingUtils.merge(jpFromInput,ram) );
+				inputSolutionMappingsWithJoinPartners.add(jpFromInput);
 			}
 		}
 	} // end of helper class MyIntermediateResultElementSinkOuterJoin2

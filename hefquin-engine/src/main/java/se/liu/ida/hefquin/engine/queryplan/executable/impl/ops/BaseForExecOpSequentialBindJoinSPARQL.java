@@ -28,7 +28,7 @@ public abstract class BaseForExecOpSequentialBindJoinSPARQL extends BaseForExecO
 			final int batchSize,
 			final boolean collectExceptions,
 			final QueryPlanningInfo qpInfo ) {
-		super(p, p.getAllMentionedVariables(), fm, inputVars, useOuterJoinSemantics, mayReduce, batchSize, collectExceptions, qpInfo);
+		super(p, p.getExpectedVariables(), fm, inputVars, useOuterJoinSemantics, mayReduce, batchSize, collectExceptions, qpInfo);
 	}
 
 	@Override

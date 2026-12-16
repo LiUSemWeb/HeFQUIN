@@ -1,7 +1,6 @@
 package se.liu.ida.hefquin.engine.queryplan.executable.impl.ops;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -19,8 +18,10 @@ import se.liu.ida.hefquin.base.datastructures.impl.SolutionMappingsHashTable;
 import se.liu.ida.hefquin.base.datastructures.impl.SolutionMappingsHashTableBasedOnOneVar;
 import se.liu.ida.hefquin.base.datastructures.impl.SolutionMappingsHashTableBasedOnTwoVars;
 import se.liu.ida.hefquin.base.datastructures.impl.SolutionMappingsIndexNoJoinVars;
+import se.liu.ida.hefquin.base.datastructures.impl.SolutionMappingsIndexWithPostMatching;
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.base.query.Query;
+import se.liu.ida.hefquin.base.query.utils.ExpectedVariablesUtils;
 import se.liu.ida.hefquin.engine.queryplan.executable.ExecOpExecutionException;
 import se.liu.ida.hefquin.engine.queryplan.executable.ExecutableOperatorStats;
 import se.liu.ida.hefquin.engine.queryplan.executable.IntermediateResultElementSink;
@@ -52,6 +53,9 @@ import se.liu.ida.hefquin.federation.FederationMember;
  * the request. After receiving such a response, the algorithm locally joins
  * the solutions from the response with the solutions in the batch used for
  * creating the request, and outputs the resulting joined solutions (if any).
+ * This join is implemented as a hash join (i.e., the input solution mappings
+ * are collected into a hash table, which is then probed with the solution
+ * mappings from the response--and cleared before assembling the next batch).
  * Thereafter, the algorithm moves on to collect the next solution mappings
  * from the input, until it can do the next request, etc.
  *
@@ -95,8 +99,10 @@ public abstract class BaseForExecOpSequentialBindJoin<
 	protected final QueryType query;
 	protected final MemberType fm;
 
-	protected final Set<Var> varsInQuery;
+	protected final ExpectedVariables varsInQuery;
 	protected final ExpectedVariables inputVars;
+	protected final Set<Var> allJoinVars;
+	protected final Set<Var> certainJoinVars;
 	protected final boolean useOuterJoinSemantics;
 
 	protected final boolean allJoinVarsAreCertain;
@@ -113,22 +119,19 @@ public abstract class BaseForExecOpSequentialBindJoin<
 	protected static final int minimumRequestBlockSize = 5;
 
 	/**
-	 * This set is used to collect up the input solution mappings (obtained
+	 * This index is used to collect up the input solution mappings (obtained
 	 * from the child operator in the execution plan) for which the next
 	 * bind-join request will ask for possible join partners.
-	 *
-	 * If {@code mayReduce} is true, this collection is a set, such that
-	 * duplicate solution mappings are ignored.
 	 *
 	 * Note that these are not necessarily the solution mappings to be used
 	 * for forming the next bind-join request; those are collected in parallel
 	 * in {@link #currentSolMapsForRequest}.
 	 *
 	 * Once the response received for the next bind-join request has been
-	 * handled, this set will be cleared (and then populated again, by using
-	 * the next input solution mappings that will arrive afterwards).
+	 * handled, this index will be cleared (and then populated again, by
+	 * using the next input solution mappings that will arrive afterwards).
 	 */
-	protected final Collection<SolutionMapping> currentBatch;
+	protected final SolutionMappingsIndex currentBatch;
 
 	/**
 	 * This set is used to collect up solution mappings that will be used
@@ -169,7 +172,8 @@ public abstract class BaseForExecOpSequentialBindJoin<
 	 *          evaluated (in a bind-join manner) at the federation member
 	 *          given as 'fm'
 	 *
-	 * @param varsInQuery - the variables that occur in the 'query'
+	 * @param varsInQuery - the variables to be expected in solution
+	 *                      mappings produced for the 'query'
 	 *
 	 * @param fm - the federation member targeted by this operator
 	 *
@@ -190,7 +194,7 @@ public abstract class BaseForExecOpSequentialBindJoin<
 	 *          immediately throw every {@link ExecOpExecutionException}
 	 */
 	public BaseForExecOpSequentialBindJoin( final QueryType query,
-	                                        final Set<Var> varsInQuery,
+	                                        final ExpectedVariables varsInQuery,
 	                                        final MemberType fm,
 	                                        final ExpectedVariables inputVars,
 	                                        final boolean useOuterJoinSemantics,
@@ -212,33 +216,40 @@ public abstract class BaseForExecOpSequentialBindJoin<
 		this.useOuterJoinSemantics = useOuterJoinSemantics;
 		this.requestBlockSize = batchSize;
 
-		currentBatch = mayReduce
-			? new HashSet<>()
-			: new ArrayList<>();
+		// Determine the join variables.
+		allJoinVars = ExpectedVariablesUtils.intersectionOfAllVariables(varsInQuery, inputVars);
+		certainJoinVars = ExpectedVariablesUtils.intersectionOfCertainVariables(varsInQuery, inputVars);
+		allJoinVarsAreCertain = ( certainJoinVars.size() == allJoinVars.size() );
 
-		this.allJoinVarsAreCertain = areAllJoinVarsAreCertain(varsInQuery, inputVars);
-	}
-
-	/**
-	 * Returns <code>true</code> if the given set of variables does not overlap
-	 * with the possible-variables set of the given {@link ExpectedVariables}.
-	 */
-	public static boolean areAllJoinVarsAreCertain( final Set<Var> varsInQuery,
-	                                                final ExpectedVariables inputVars ) {
-		// The join variables are all certain variables if there is
-		// no overlap between the input variables that are possible
-		// variables sand the variables in the given query.
-		final Iterator<Var> it = inputVars.getPossibleVariables().iterator();
-		while ( it.hasNext() ) {
-			final Var possibleVar = it.next();
-			if ( varsInQuery.contains(possibleVar) )
-				// Found a variable that is both a possible input
-				// variable and in the given query. Hence, this
-				// would be a join variable that is not certain.
-				return false;
+		// Set up the index the shall be used for collecting the
+		// input solution mappings covered by the current batch.
+		// - create the core part of the index first, which is
+		//   built on the certain join variables
+		final SolutionMappingsIndex _index;
+		if ( certainJoinVars.size() == 0 ) {
+			_index = new SolutionMappingsIndexNoJoinVars(mayReduce);
+		}
+		else if ( certainJoinVars.size() == 1 ) {
+			final Var joinVar = certainJoinVars.iterator().next();
+			_index = new SolutionMappingsHashTableBasedOnOneVar(joinVar, mayReduce);
+		}
+		else if ( certainJoinVars.size() == 2 ) {
+			final Iterator<Var> liVar = certainJoinVars.iterator();
+			final Var joinVar1 = liVar.next();
+			final Var joinVar2 = liVar.next();
+			_index = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2, mayReduce);
+		}
+		else {
+			_index = new SolutionMappingsHashTable(certainJoinVars, mayReduce);
 		}
 
-		return true;
+		// - check whether there are further join variables (i.e., not
+		//   only certain ones), in which case we need to set of the
+		//   index to use post-matching
+		if ( ! allJoinVarsAreCertain )
+			currentBatch = new SolutionMappingsIndexWithPostMatching(_index);
+		else
+			currentBatch = _index;
 	}
 
 	@Override
@@ -267,7 +278,7 @@ public abstract class BaseForExecOpSequentialBindJoin<
 		// is restricted to the join variables; i.e., we project away all
 		// bindings for variables that are not join variables.
 		final Binding restrictedInputSolMap = SolutionMappingUtils.restrict( inputSolMap.asJenaBinding(),
-		                                                                     varsInQuery );
+		                                                                     allJoinVars );
 
 		// If the input solution mapping does not contain any of the join
 		// variables (and, thus, the restricted version of it is the empty
@@ -549,11 +560,11 @@ public abstract class BaseForExecOpSequentialBindJoin<
 
 	protected class MyIntermediateResultElementSink implements IntermediateResultElementSink
 	{
-		protected final Iterable<SolutionMapping> inputSolutionMappings;
+		protected final SolutionMappingsIndex inputSolutionMappings;
 		protected final List<SolutionMapping> solMapsForOutput = new ArrayList<>();
 		private boolean inputObtained = false;
 
-		public MyIntermediateResultElementSink( final Iterable<SolutionMapping> inputSolutionMappings ) {
+		public MyIntermediateResultElementSink( final SolutionMappingsIndex inputSolutionMappings ) {
 			this.inputSolutionMappings = inputSolutionMappings;
 		}
 
@@ -564,10 +575,8 @@ public abstract class BaseForExecOpSequentialBindJoin<
 		}
 
 		protected void _send( final SolutionMapping smFromRequest ) {
-			for ( final SolutionMapping smFromInput : inputSolutionMappings ) {
-				if ( SolutionMappingUtils.compatible(smFromInput, smFromRequest) ) {
-					solMapsForOutput.add( SolutionMappingUtils.merge(smFromInput,smFromRequest) );
-				}
+			for ( final SolutionMapping jp : inputSolutionMappings.getJoinPartners(smFromRequest) ) {
+				solMapsForOutput.add( SolutionMappingUtils.merge(jp,smFromRequest) );
 			}
 		}
 
@@ -584,17 +593,15 @@ public abstract class BaseForExecOpSequentialBindJoin<
 	{
 		protected final Set<SolutionMapping> inputSolutionMappingsWithJoinPartners = new HashSet<>();
 
-		public MyIntermediateResultElementSinkOuterJoin( final Iterable<SolutionMapping> inputSolutionMappings ) {
+		public MyIntermediateResultElementSinkOuterJoin( final SolutionMappingsIndex inputSolutionMappings ) {
 			super(inputSolutionMappings);
 		}
 
 		@Override
 		public void _send( final SolutionMapping smFromRequest ) {
-			for ( final SolutionMapping smFromInput : inputSolutionMappings ) {
-				if ( SolutionMappingUtils.compatible(smFromInput, smFromRequest) ) {
-					solMapsForOutput.add( SolutionMappingUtils.merge(smFromInput,smFromRequest) );
-					inputSolutionMappingsWithJoinPartners.add(smFromInput);
-				}
+			for ( final SolutionMapping jp : inputSolutionMappings.getJoinPartners(smFromRequest) ) {
+				solMapsForOutput.add( SolutionMappingUtils.merge(jp,smFromRequest) );
+				inputSolutionMappingsWithJoinPartners.add(jp);
 			}
 		}
 
@@ -647,11 +654,8 @@ public abstract class BaseForExecOpSequentialBindJoin<
 		statsOfLastReqOp = reqOp.getStats();
 		if ( statsOfFirstReqOp == null ) statsOfFirstReqOp = statsOfLastReqOp;
 
-		final Set<Var> certainJoinVars = new HashSet<>(varsInQuery);
-		certainJoinVars.removeAll(inputVars.getPossibleVariables());
-
 		if ( certainJoinVars.isEmpty() ) {
-			fullResult = new SolutionMappingsIndexNoJoinVars();
+			fullResult = new SolutionMappingsIndexNoJoinVars(mayReduce);
 		}
 		else if ( certainJoinVars.size() == 1 ) {
 			final Var joinVar = certainJoinVars.iterator().next();
