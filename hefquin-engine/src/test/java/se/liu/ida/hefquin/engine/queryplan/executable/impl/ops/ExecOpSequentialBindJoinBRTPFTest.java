@@ -126,7 +126,7 @@ public class ExecOpSequentialBindJoinBRTPFTest extends TestsForTPAddAlgorithms<B
 
 	@Override
 	protected BRTPFServer createFedMemberForTest( final Graph dataForMember ) {
-		return new BRTPFServerForTest(dataForMember);
+		return new BRTPFServerForTest(dataForMember, "http://example.org/brtpf");
 	}
 
 	@Override

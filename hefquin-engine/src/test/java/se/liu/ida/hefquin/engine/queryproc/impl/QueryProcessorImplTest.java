@@ -65,7 +65,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 	public void oneTPFoneTriplePattern() throws QueryProcException {
 		// setting up
 		final String queryString = "SELECT * WHERE {"
-				+ "SERVICE <http://example.org> { ?x <http://example.org/p> ?y }"
+				+ "SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y }"
 				+ "}";
 
 		final Graph dataForMember = GraphFactory.createGraphMem();
@@ -75,7 +75,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest(dataForMember) );
+		fedCat.addFederationMember( new TPFServerForTest(dataForMember, "http://example.org/tpf") );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -100,7 +100,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 	public void oneBRTPFtwoTriplePatterns() throws QueryProcException {
 		// setting up
 		final String queryString = "SELECT * WHERE {"
-				+ "SERVICE <http://example.org> { ?x <http://example.org/p1> ?y; <http://example.org/p2> ?z }"
+				+ "SERVICE <http://example.org/brtpf> { ?x <http://example.org/p1> ?y; <http://example.org/p2> ?z }"
 				+ "}";
 
 		final Graph dataForMember = GraphFactory.createGraphMem();
@@ -114,7 +114,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new BRTPFServerForTest(dataForMember) );
+		fedCat.addFederationMember( new BRTPFServerForTest(dataForMember, "http://example.org/brtpf") );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -159,8 +159,8 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org/tpf1", new TPFServerForTest(dataForMember1) );
-		fedCat.addMember( "http://example.org/tpf2", new TPFServerForTest(dataForMember2) );
+		fedCat.addFederationMember( new TPFServerForTest(dataForMember1, "http://example.org/tpf1") );
+		fedCat.addFederationMember( new TPFServerForTest(dataForMember2, "http://example.org/tpf2") );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -206,8 +206,8 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org/tpf1", new TPFServerForTest(dataForMember1) );
-		fedCat.addMember( "http://example.org/tpf2", new TPFServerForTest(dataForMember2) );
+		fedCat.addFederationMember( new TPFServerForTest(dataForMember1, "http://example.org/tpf1") );
+		fedCat.addFederationMember( new TPFServerForTest(dataForMember2, "http://example.org/tpf2") );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -243,7 +243,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 	public void oneTPFoneTriplePatternWithFilterInside() throws QueryProcException {
 		// setting up
 		final String queryString = "SELECT * WHERE { "
-				+ "SERVICE <http://example.org> { ?x <http://example.org/p> ?y FILTER (?y = <http://example.org/o1>) } "
+				+ "SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y FILTER (?y = <http://example.org/o1>) } "
 				+ "}";
 
 		final Graph dataForMember = GraphFactory.createGraphMem();
@@ -257,7 +257,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest(dataForMember) );
+		fedCat.addFederationMember( new TPFServerForTest(dataForMember, "http://example.org/tpf") );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -282,7 +282,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 	public void oneTPFoneTriplePatternWithFilterOutside() throws QueryProcException {
 		// setting up
 		final String queryString = "SELECT * WHERE { "
-				+ "SERVICE <http://example.org> { ?x <http://example.org/p> ?y } "
+				+ "SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y } "
 				+ "FILTER (?y = <http://example.org/o1>) "
 				+ "}";
 
@@ -297,7 +297,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 				NodeFactory.createURI("http://example.org/o2")) );
 
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest(dataForMember) );
+		fedCat.addFederationMember( new TPFServerForTest(dataForMember, "http://example.org/tpf") );
 
 		final FederationAccessManager fedAccessMgr = new FederationAccessManagerForTest();
 
@@ -328,7 +328,7 @@ public class QueryProcessorImplTest extends EngineTestBase
 					+ "}";
 
 			final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-			fedCat.addMember( dbpediaURL, new SPARQLEndpointForTest(dbpediaURL) );
+			fedCat.addFederationMember( new SPARQLEndpointForTest(dbpediaURL) );
 
 			final SPARQLRequestProcessor reqProcSPARQL = new SPARQLRequestProcessorImpl();
 			final TPFRequestProcessor reqProcTPF = new TPFRequestProcessor() {

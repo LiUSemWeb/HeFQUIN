@@ -1,8 +1,12 @@
 package se.liu.ida.hefquin.engine.queryproc.impl.srcsel;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import org.apache.jena.query.Query;
+import org.apache.jena.query.QueryFactory;
+import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.syntax.Element;
 import org.apache.jena.sparql.syntax.ElementGroup;
 import org.apache.jena.sparql.syntax.ElementOptional;
@@ -11,17 +15,24 @@ import org.junit.Test;
 
 import se.liu.ida.hefquin.base.query.TriplePattern;
 import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl1;
+import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl2;
+import se.liu.ida.hefquin.engine.IllegalQueryException;
+import se.liu.ida.hefquin.engine.UnsupportedQueryException;
+import se.liu.ida.hefquin.engine.ValuesServiceQueryResolver;
 import se.liu.ida.hefquin.engine.queryplan.logical.LogicalPlan;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpMultiwayJoin;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpMultiwayLeftJoin;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpRequest;
 import se.liu.ida.hefquin.engine.queryproc.SourcePlanner;
 import se.liu.ida.hefquin.engine.queryproc.SourcePlanningException;
+import se.liu.ida.hefquin.federation.FederationMember;
 import se.liu.ida.hefquin.federation.access.SPARQLRequest;
 import se.liu.ida.hefquin.federation.access.TriplePatternRequest;
 import se.liu.ida.hefquin.federation.catalog.impl.FederationCatalogImpl;
 import se.liu.ida.hefquin.federation.members.BRTPFServer;
+import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 import se.liu.ida.hefquin.federation.members.TPFServer;
+import se.liu.ida.hefquin.jenaext.sparql.algebra.AlgebraGeneratorForHeFQUIN;
 
 public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTestBase
 {
@@ -29,11 +40,11 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void oneTPFoneTriplePattern() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "SERVICE <http://example.org> { ?x <http://example.org/p> ?y }"
+				+ "SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y }"
 				+ "}";
-		
+
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -53,11 +64,11 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void oneBRTPFtwoTriplePatterns() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "SERVICE <http://example.org> { ?x <http://example.org/p1> ?y; <http://example.org/p2> ?z }"
+				+ "SERVICE <http://example.org/brtpf> { ?x <http://example.org/p1> ?y; <http://example.org/p2> ?z }"
 				+ "}";
-		
+
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new BRTPFServerForTest() );
+		fedCat.addFederationMember( new BRTPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -65,7 +76,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		assertEquals( 2, plan.numberOfSubPlans() );
 		assertTrue( plan.getRootOperator() instanceof LogicalOpMultiwayJoin );
 
-		final LogicalPlan subplan1 = plan.getSubPlan(0); 
+		final LogicalPlan subplan1 = plan.getSubPlan(0);
 		assertEquals( 0, subplan1.numberOfSubPlans() );
 		assertTrue( subplan1.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -84,7 +95,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 			firstPredicateWasP1 = false;
 		}
 
-		final LogicalPlan subplan2 = plan.getSubPlan(1); 
+		final LogicalPlan subplan2 = plan.getSubPlan(1);
 		assertEquals( 0, subplan2.numberOfSubPlans() );
 		assertTrue( subplan2.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -107,10 +118,10 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 				+ "SERVICE <http://example.org/tpf1> { ?x <http://example.org/p1> ?y }"
 				+ "SERVICE <http://example.org/tpf2> { ?x <http://example.org/p2> ?z }"
 				+ "}";
-		
+
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org/tpf1", new TPFServerForTest() );
-		fedCat.addMember( "http://example.org/tpf2", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest(null, "http://example.org/tpf1") );
+		fedCat.addFederationMember( new TPFServerForTest(null, "http://example.org/tpf2") );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -118,7 +129,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		assertEquals( 2, plan.numberOfSubPlans() );
 		assertTrue( plan.getRootOperator() instanceof LogicalOpMultiwayJoin );
 
-		final LogicalPlan subplan1 = plan.getSubPlan(0); 
+		final LogicalPlan subplan1 = plan.getSubPlan(0);
 		assertEquals( 0, subplan1.numberOfSubPlans() );
 		assertTrue( subplan1.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -129,7 +140,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		final TriplePatternRequest req1 = (TriplePatternRequest) subRootOp1.getRequest();
 		assertEqualTriplePatternsVUV( "x", "http://example.org/p1", "y", req1 );
 
-		final LogicalPlan subplan2 = plan.getSubPlan(1); 
+		final LogicalPlan subplan2 = plan.getSubPlan(1);
 		assertEquals( 0, subplan2.numberOfSubPlans() );
 		assertTrue( subplan2.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -145,13 +156,13 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void optionalOutsideService() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> { ?x <http://example.org/p> ?y }"
+				+ "  SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y }"
 				+ "  OPTIONAL"
-				+ "  { SERVICE <http://example.org> { ?z <http://example.org/q> ?y } }"
+				+ "  { SERVICE <http://example.org/tpf> { ?z <http://example.org/q> ?y } }"
 				+ "}";
-		
+
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -159,7 +170,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		assertEquals( 2, plan.numberOfSubPlans() );
 		assertTrue( plan.getRootOperator() instanceof LogicalOpMultiwayLeftJoin );
 
-		final LogicalPlan subplan1 = plan.getSubPlan(0); 
+		final LogicalPlan subplan1 = plan.getSubPlan(0);
 		assertEquals( 0, subplan1.numberOfSubPlans() );
 		assertTrue( subplan1.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -169,7 +180,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		final TriplePatternRequest req1 = (TriplePatternRequest) rootOp1.getRequest();
 		assertEqualTriplePatternsVUV( "x", "http://example.org/p", "y", req1 );
 
-		final LogicalPlan subplan2 = plan.getSubPlan(1); 
+		final LogicalPlan subplan2 = plan.getSubPlan(1);
 		assertEquals( 0, subplan2.numberOfSubPlans() );
 		assertTrue( subplan2.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -184,13 +195,13 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void optionalInsideServiceTPF() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> {"
+				+ "  SERVICE <http://example.org/tpf> {"
 				+ "    { ?x <http://example.org/p> ?y } OPTIONAL { ?z <http://example.org/q> ?y }"
 				+ "  }"
 				+ "}";
-		
+
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -198,7 +209,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		assertEquals( 2, plan.numberOfSubPlans() );
 		assertTrue( plan.getRootOperator() instanceof LogicalOpMultiwayLeftJoin );
 
-		final LogicalPlan subplan1 = plan.getSubPlan(0); 
+		final LogicalPlan subplan1 = plan.getSubPlan(0);
 		assertEquals( 0, subplan1.numberOfSubPlans() );
 		assertTrue( subplan1.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -208,7 +219,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		final TriplePatternRequest req1 = (TriplePatternRequest) rootOp1.getRequest();
 		assertEqualTriplePatternsVUV( "x", "http://example.org/p", "y", req1 );
 
-		final LogicalPlan subplan2 = plan.getSubPlan(1); 
+		final LogicalPlan subplan2 = plan.getSubPlan(1);
 		assertEquals( 0, subplan2.numberOfSubPlans() );
 		assertTrue( subplan2.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -223,13 +234,13 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void optionalInsideServiceSPARQL() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> {"
+				+ "  SERVICE <http://example.org/fm> {"
 				+ "    { ?x <http://example.org/p> ?y } OPTIONAL { ?z <http://example.org/q> ?y }"
 				+ "  }"
 				+ "}";
-		
+
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new SPARQLEndpointForTest() );
+		fedCat.addFederationMember( new SPARQLEndpointForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -256,15 +267,15 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 	public void optionalSequence() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> { ?x <http://example.org/p> ?y }"
+				+ "  SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y }"
 				+ "  OPTIONAL"
-				+ "  { SERVICE <http://example.org> { ?z <http://example.org/q> ?y } }"
+				+ "  { SERVICE <http://example.org/tpf> { ?z <http://example.org/q> ?y } }"
 				+ "  OPTIONAL"
-				+ "  { SERVICE <http://example.org> { ?v <http://example.org/r> ?y } }"
+				+ "  { SERVICE <http://example.org/tpf> { ?v <http://example.org/r> ?y } }"
 				+ "}";
-		
+
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -272,7 +283,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		assertEquals( 3, plan.numberOfSubPlans() );
 		assertTrue( plan.getRootOperator() instanceof LogicalOpMultiwayLeftJoin );
 
-		final LogicalPlan subplan1 = plan.getSubPlan(0); 
+		final LogicalPlan subplan1 = plan.getSubPlan(0);
 		assertEquals( 0, subplan1.numberOfSubPlans() );
 		assertTrue( subplan1.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -282,7 +293,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		final TriplePatternRequest req1 = (TriplePatternRequest) rootOp1.getRequest();
 		assertEqualTriplePatternsVUV( "x", "http://example.org/p", "y", req1 );
 
-		final LogicalPlan subplan2 = plan.getSubPlan(1); 
+		final LogicalPlan subplan2 = plan.getSubPlan(1);
 		assertEquals( 0, subplan2.numberOfSubPlans() );
 		assertTrue( subplan2.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -292,7 +303,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		final TriplePatternRequest req2 = (TriplePatternRequest) rootOp2.getRequest();
 		assertEqualTriplePatternsVUV( "z", "http://example.org/q", "y", req2 );
 
-		final LogicalPlan subplan3 = plan.getSubPlan(2); 
+		final LogicalPlan subplan3 = plan.getSubPlan(2);
 		assertEquals( 0, subplan3.numberOfSubPlans() );
 		assertTrue( subplan3.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -303,21 +314,20 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		assertEqualTriplePatternsVUV( "v", "http://example.org/r", "y", req3 );
 	}
 
-
 	@Test
 	public void optionalNesting() throws SourcePlanningException {
 		// setup
 		final String queryString = "SELECT * WHERE {"
-				+ "  SERVICE <http://example.org> { ?x <http://example.org/p> ?y }"
+				+ "  SERVICE <http://example.org/tpf> { ?x <http://example.org/p> ?y }"
 				+ "  OPTIONAL {"
-				+ "    SERVICE <http://example.org> { ?z <http://example.org/q> ?y }"
+				+ "    SERVICE <http://example.org/tpf> { ?z <http://example.org/q> ?y }"
 				+ "    OPTIONAL"
-				+ "    { SERVICE <http://example.org> { ?v <http://example.org/r> ?y } }"
+				+ "    { SERVICE <http://example.org/tpf> { ?v <http://example.org/r> ?y } }"
 				+ "  }"
 				+ "}";
-		
+
 		final FederationCatalogImpl fedCat = new FederationCatalogImpl();
-		fedCat.addMember( "http://example.org", new TPFServerForTest() );
+		fedCat.addFederationMember( new TPFServerForTest() );
 
 		final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
 
@@ -325,7 +335,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		assertEquals( 2, plan.numberOfSubPlans() );
 		assertTrue( plan.getRootOperator() instanceof LogicalOpMultiwayLeftJoin );
 
-		final LogicalPlan subplan1 = plan.getSubPlan(0); 
+		final LogicalPlan subplan1 = plan.getSubPlan(0);
 		assertEquals( 0, subplan1.numberOfSubPlans() );
 		assertTrue( subplan1.getRootOperator() instanceof LogicalOpRequest<?,?> );
 
@@ -335,7 +345,7 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 		final TriplePatternRequest req1 = (TriplePatternRequest) rootOp1.getRequest();
 		assertEqualTriplePatternsVUV( "x", "http://example.org/p", "y", req1 );
 
-		final LogicalPlan subplan2 = plan.getSubPlan(1); 
+		final LogicalPlan subplan2 = plan.getSubPlan(1);
 		assertEquals( 2, subplan2.numberOfSubPlans() );
 		assertTrue( subplan2.getRootOperator() instanceof LogicalOpMultiwayLeftJoin );
 
@@ -350,6 +360,64 @@ public class ServiceClauseBasedSourcePlannerImplTest extends SourcePlannerImplTe
 
 		final TriplePatternRequest req3 = (TriplePatternRequest) rootOp3.getRequest();
 		assertEqualTriplePatternsVUV( "v", "http://example.org/r", "y", req3 );
+	}
+
+	@Test
+	public void servicePlanWithUnknownSPARQLEndpoint() throws SourcePlanningException {
+		if ( ! skipLiveWebTests ) {
+			// setup
+			final String queryString = "SELECT * WHERE {"
+					+ "SERVICE <https://dbpedia.org/sparql> { ?x <http://example.org/p> ?y }"
+					+ "}";
+
+			final FederationCatalogImpl fedCat = new FederationCatalogImpl();
+
+			final LogicalPlan plan = createLogicalPlan(queryString, fedCat);
+
+			// tests
+			assertNotNull( plan );
+
+			final FederationMember fm = fedCat.getFederationMemberByURI( "https://dbpedia.org/sparql" );
+			assertNotNull( fm );
+			assertTrue( fm instanceof SPARQLEndpoint );
+		}
+	}
+
+	@Test
+	public void serviceValuesPlanWithUnknownSPARQLEndpoints() throws SourcePlanningException, UnsupportedQueryException, IllegalQueryException {
+		if ( ! skipLiveWebTests ) {
+			// setup
+			final String queryString = """
+				SELECT * WHERE {
+					VALUES ?service {
+						<https://dbpedia.org/sparql>
+						<https://query.wikidata.org/sparql>
+					}
+
+					SERVICE ?service {
+						?city <http://www.w3.org/2000/01/rdf-schema#label> ?label .
+					}
+				}
+				""";
+
+			final FederationCatalogImpl fedCat = new FederationCatalogImpl();
+			final Query q = QueryFactory.create(queryString);
+
+			ValuesServiceQueryResolver.expandValuesPlusServicePattern(q);
+			final Op op = new AlgebraGeneratorForHeFQUIN().compile(q);
+
+			final LogicalPlan plan = createLogicalPlan(new GenericSPARQLGraphPatternImpl2(op), fedCat);
+
+			// tests
+			assertNotNull( plan );
+
+			final FederationMember fm1 = fedCat.getFederationMemberByURI("https://dbpedia.org/sparql");
+			final FederationMember fm2 = fedCat.getFederationMemberByURI("https://query.wikidata.org/sparql");
+			assertNotNull( fm1 );
+			assertNotNull( fm2 );
+			assertTrue( fm1 instanceof SPARQLEndpoint );
+			assertTrue( fm2 instanceof SPARQLEndpoint );
+		}
 	}
 
 

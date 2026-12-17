@@ -25,9 +25,16 @@ public abstract class SourcePlannerImplTestBase extends EngineTestBase
 	                                         final FederationCatalog fedCat )
 			 throws SourcePlanningException
 	{
+		final Query query = new GenericSPARQLGraphPatternImpl1( QueryFactory.create(queryString).getQueryPattern() );
+		return createLogicalPlan(query, fedCat);
+	}
+
+	protected LogicalPlan createLogicalPlan( final Query query,
+	                                         final FederationCatalog fedCat )
+			 throws SourcePlanningException
+	{
 		final QueryProcContext ctx = new QueryProcContextForTests(fedCat);
 
-		final Query query = new GenericSPARQLGraphPatternImpl1( QueryFactory.create(queryString).getQueryPattern() );
 		return createSourcePlanner().createSourceAssignment(query, ctx).object1;
 	}
 

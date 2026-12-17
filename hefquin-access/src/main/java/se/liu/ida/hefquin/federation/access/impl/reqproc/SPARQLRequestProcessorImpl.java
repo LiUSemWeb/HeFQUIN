@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import org.apache.jena.query.Query;
 import org.apache.jena.query.QueryExecution;
 import org.apache.jena.query.QuerySolution;
+import org.apache.jena.query.QuerySolutionMap;
 import org.apache.jena.query.ResultSet;
 import org.apache.jena.rdfconnection.RDFConnection;
 import org.apache.jena.rdfconnection.RDFConnectionRemote;
@@ -58,16 +59,16 @@ public class SPARQLRequestProcessorImpl implements SPARQLRequestProcessor
 		final QueryExecution qe;
 		try {
 			final QueryExecutionHTTPBuilder builder = QueryExecutionHTTPBuilder.create()
-					.endpoint(   fm.getURL() )
-					.httpClient( httpClient )
-					.query(      req.getQuery().asJenaQuery() )
-					.timeout(    overallTimeout, TimeUnit.MILLISECONDS )
-					.httpHeader( "User-Agent", BuildInfo.getUserAgent() );
+				.endpoint(   fm.getURL())
+				.httpClient( httpClient )
+				.query(      req.getQuery().asJenaQuery() )
+				.timeout(    overallTimeout, TimeUnit.MILLISECONDS )
+				.httpHeader( "User-Agent", BuildInfo.getUserAgent() );
 
-					if ( fm.getAuthenticationInformation() != null )
-						fm.getAuthenticationInformation().applyTo( builder );
+			if ( fm.getAuthenticationInformation() != null )
+				fm.getAuthenticationInformation().applyTo(builder);
 
-					qe = builder.build();
+			qe = builder.build();
 		}
 		catch ( final Exception e ) {
 			final String msg = "Initiating the remote execution of a query at " +
@@ -75,10 +76,24 @@ public class SPARQLRequestProcessorImpl implements SPARQLRequestProcessor
 					" caused an exception (type: " + e.getClass().getName() +
 					") with the following message: " + e.getMessage();
 			return new SolMapsResponseImpl(
-					new FederationAccessException(msg,e,req,fm),
+					new FederationAccessException(msg, e, req, fm),
 					requestStartTime );
 		}
 
+		final Query query = req.getQuery().asJenaQuery();
+
+		if ( query.isSelectType() )
+			return performSelectRequest(qe, req, fm, requestStartTime);
+		else if ( query.isAskType() )
+			return performAskRequest(qe, req, fm, requestStartTime);
+		else
+			throw new UnsupportedOperationException( "Unsupported SPARQL query type: " + query.queryType() );
+	}
+
+	protected SolMapsResponse performSelectRequest( final QueryExecution qe,
+	                                                final SPARQLRequest req,
+	                                                final SPARQLEndpoint fm,
+	                                                final Date requestStartTime ) {
 		final ResultSet result;
 		try {
 			result = qe.execSelect();
@@ -89,7 +104,7 @@ public class SPARQLRequestProcessorImpl implements SPARQLRequestProcessor
 					" caused an exception (type: " + e.getClass().getName() +
 					") with the following message: " + e.getMessage();
 			return new SolMapsResponseImpl(
-					new FederationAccessException(msg,e,req,fm),
+					new FederationAccessException(msg, e, req, fm),
 					requestStartTime );
 		}
 
@@ -114,6 +129,35 @@ public class SPARQLRequestProcessorImpl implements SPARQLRequestProcessor
 		}
 
 		result.close();
+		qe.close();
+
+		return new SolMapsResponseImpl(solMaps, requestStartTime);
+	}
+
+	protected SolMapsResponse performAskRequest( final QueryExecution qe,
+	                                             final SPARQLRequest req,
+	                                             final SPARQLEndpoint fm,
+	                                             final Date requestStartTime ) {
+		final boolean result;
+		try {
+			result = qe.execAsk();
+		}
+		catch ( final Exception e ) {
+			final String msg = "Performing the remote execution of an ASK query at " +
+					"the SPARQL endpoint with service URI " + fm.getServiceURI() +
+					" caused an exception (type: " + e.getClass().getName() +
+					") with the following message: " + e.getMessage();
+
+			return new SolMapsResponseImpl(
+					new FederationAccessException(msg, e, req, fm),
+					requestStartTime);
+		}
+
+		final List<SolutionMapping> solMaps = new ArrayList<>();
+		if ( result )
+			solMaps.add( SolutionMappingUtils.createSolutionMapping( new QuerySolutionMap() ) );
+
+		qe.close();
 
 		return new SolMapsResponseImpl(solMaps, requestStartTime);
 	}

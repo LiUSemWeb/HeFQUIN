@@ -26,6 +26,7 @@ import se.liu.ida.hefquin.engine.QueryProcessingStatsAndExceptions;
 import se.liu.ida.hefquin.engine.UnsupportedQueryException;
 import se.liu.ida.hefquin.engine.queryproc.QueryProcContext;
 import se.liu.ida.hefquin.engine.queryproc.QueryProcContextBuilder;
+import se.liu.ida.hefquin.federation.catalog.impl.FederationCatalogImpl;
 
 /**
  * A command-line tool that executes SPARQL queries using the HeFQUIN federation
@@ -82,7 +83,7 @@ public class RunQueryWithoutSrcSel extends CmdARQ
 	 */
 	@Override
 	protected String getSummary() {
-		return getCommandName() + " --query <query> --fd <federation description>";
+		return getCommandName() + " --query <query> [--fd <federation description>]";
 	}
 
 	/**
@@ -111,13 +112,12 @@ public class RunQueryWithoutSrcSel extends CmdARQ
 	 */
 	@Override
 	protected void exec() {
-		// If we no federation catalog, we cannot do anything.
-		if ( modFederation.getFederationCatalog() == null ) {
-			return;
-		}
+		final HeFQUINEngineBuilder builder = new HeFQUINEngineBuilder();
 
-		final HeFQUINEngineBuilder builder = new HeFQUINEngineBuilder()
-			.withFederationCatalogInModels( modFederation.getFederationCatalog() );
+		if ( modFederation.getFederationCatalog() != null )
+			builder.withFederationCatalogInModels( modFederation.getFederationCatalog() );
+		else
+			builder.withFederationCatalog( new FederationCatalogImpl() );
 
 		if( modEngineConfig.getConfDescr() != null ){
 			builder.withEngineConfiguration( modEngineConfig.getConfDescr() );
