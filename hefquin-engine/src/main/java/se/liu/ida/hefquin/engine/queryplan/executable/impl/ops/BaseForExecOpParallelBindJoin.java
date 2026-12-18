@@ -7,6 +7,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.Vector;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
@@ -99,6 +101,16 @@ import se.liu.ida.hefquin.federation.access.UnsupportedOperationDueToRetrievalEr
  * anymore to issue further bind-join requests). This capability relies on the
  * {@link #createExecutableReqOpForAll()} method that needs to be provided by
  * each concrete implementation that extends this base class.
+ * 
+ * This implementation also supports cross-batch deduplication. 
+ * When all join variables are certain, a binding that already
+ * belongs to a completed but not yet submitted batch is not added to another
+ * batch. Instead, the corresponding input solution mapping is associated
+ * with the earlier batch. Notice that this deduplication is limited to c
+ * ompleted batches within the same call of 
+ * {@link #_processCollectedInput(List, IntermediateResultElementSink, QueryProcContextExt)}.
+ * Bindings from batches that have already been submitted are not considered
+ * for deduplication.
  */
 public abstract class BaseForExecOpParallelBindJoin<
                                        QueryType extends Query,
@@ -187,6 +199,20 @@ public abstract class BaseForExecOpParallelBindJoin<
 	 * of this operator.
 	 */
 	protected SolutionMappingsIndex fullResult = null;
+
+	/** 
+	 * Maps each restricted join binding with their input solution mappings associated.
+	 * Contains only batches that have not yet been submitted. It is populated during 
+	 * _processCollectedInput() and cleared before requests are submitted.
+	 * It is used only when all join variables are certain.
+	*/
+	private Map<Binding, Collection<SolutionMapping>> pendingBindings = null;
+
+	/**
+	 * Counts occurrences of input solution mappings redirected to an earlier pending batch
+	 * because the join binding was already included there.
+	 */
+	private long numberOfMappingsRedirectedToEarlierBatches = 0L;
 
 	// statistics
 	private AtomicLong numberOfOutputMappingsProduced = new AtomicLong(0L);
@@ -284,34 +310,47 @@ public abstract class BaseForExecOpParallelBindJoin<
 	                                       final QueryProcContextExt ctx )
 			 throws ExecOpExecutionException
 	{
-		// Iterate over the given input solution mappings to split them into
-		// batches, and to already handle those input solution mappings that
-		// do not go into a batch (which would be the ones that have a blank
-		// node for one of the join variables and, thus, cannot have join
-		// partners). Additionally, if one of the input solution mappings
-		// does not contain any of the join variables (and, thus, can be
-		// join with every solution for the query of this operator), switch
-		// into full-retrieval mode.
-		for ( final SolutionMapping sm : inputSolMaps ) {
-			batchUp(sm, sink, ctx);
+		// Register completed batches while they are still pending.
+        // No submitted batch is included in this map.
+		pendingBindings = allJoinVarsAreCertain ? new HashMap<>() : null;
+		try {
+			// Iterate over the given input solution mappings to split them into
+			// batches, and to already handle those input solution mappings that
+			// do not go into a batch (which would be the ones that have a blank
+			// node for one of the join variables and, thus, cannot have join
+			// partners). Additionally, if one of the input solution mappings
+			// does not contain any of the join variables (and, thus, can be
+			// join with every solution for the query of this operator), switch
+			// into full-retrieval mode.
+			for ( final SolutionMapping sm : inputSolMaps ) {
+				batchUp(sm, sink, ctx);
+			}
+
+			// If the resulting collection of *full* batches is not empty
+			// (i.e., we have at least one full batch), issue the bind-join
+			// requests for all these full batches and initiate the processing
+			// of their responses.
+			// Notice that we ignore the currently-populated batch (if any) at
+			// this point because that batch is not yet full; we will continue
+			// populating that batch at the next call of this function or, at
+			// the latest, within the '_concludeExecution' function.
+			if ( ! batches.isEmpty() ) {
+				// Stop tracking completed batches before submitting requests.
+				if ( pendingBindings != null ) {
+					pendingBindings.clear();
+				}
+				initiateProcessingOfBatches(sink, ctx);
+
+				// After performing the requests (and handling their
+				// responses), we can forget about the full batches
+				// considered for the requests.
+				batches.clear();
+				solMapsCoveredPerBatch.clear();
+			}
 		}
-
-		// If the resulting collection of *full* batches is not empty
-		// (i.e., we have at least one full batch), issue the bind-join
-		// requests for all these full batches and initiate the processing
-		// of their responses.
-		// Notice that we ignore the currently-populated batch (if any) at
-		// this point because that batch is not yet full; we will continue
-		// populating that batch at the next call of this function or, at
-		// the latest, within the '_concludeExecution' function.
-		if ( ! batches.isEmpty() ) {
-			initiateProcessingOfBatches(sink, ctx);
-
-			// After performing the requests (and handling their
-			// responses), we can forget about the full batches
-			// considered for the requests.
-			batches.clear();
-			solMapsCoveredPerBatch.clear();
+		finally {
+			// Do not retain references to submitted batches
+			pendingBindings = null;
 		}
 	}
 
@@ -371,6 +410,21 @@ public abstract class BaseForExecOpParallelBindJoin<
 			return;
 		}
 
+		// Cross-batch deduplication
+		if ( allJoinVarsAreCertain && pendingBindings != null ) {
+			// Check whether a completed but not yet submitted batch 
+			// is already responsible for requesting this binding.
+            final Collection<SolutionMapping> owningBatch = pendingBindings.get(restrictedInputSolMap);
+
+			if ( owningBatch != null ) {
+				// Associate the input mapping with the earlier batch.
+				owningBatch.add(inputSolMap);
+				numberOfMappingsRedirectedToEarlierBatches++;
+				// Do not add this binding to another batch
+				return;
+			}
+		}
+
 		// At this point, we know that we may retrieve join partners for
 		// the input solution mapping. Therefore, we add it to the current
 		// batch, which may have to be set up first.
@@ -405,6 +459,15 @@ public abstract class BaseForExecOpParallelBindJoin<
 
 			// Let's check whether the batch is full now.
 			if ( currentBatch.size() == batchSize ) {
+				// Register each binding with the collection of input solution mappings
+				// belonging to this completed batch. As the batch has not been submitted yet, 
+				// it is safe to associate additional input solution mappings to it. 
+				if ( allJoinVarsAreCertain && pendingBindings != null ) {
+                    for ( final Binding binding : currentBatch ) {
+                        pendingBindings.put( binding, solMapsCoveredByCurrentBatch );
+                    }
+                }
+
 				// If the current batch is indeed full, we need to add it to
 				// the collection of batches to be used for the next round
 				// of requests, ...
@@ -829,6 +892,12 @@ public abstract class BaseForExecOpParallelBindJoin<
 		requestDurationsInMS.clear();
 		numOfSolMapsRetrievedPerReq.clear();
 		statsOfFullRetrievalReqOp = null;
+		// Cross-batch deduplication.
+        if ( pendingBindings != null ) {
+            pendingBindings.clear();
+        }
+        pendingBindings = null;
+        numberOfMappingsRedirectedToEarlierBatches = 0L;
 	}
 
 	@Override
@@ -844,6 +913,7 @@ public abstract class BaseForExecOpParallelBindJoin<
 		s.put( "numberOfRequestsCompletedWithError",      numberOfRequestsCompletedWithError );
 		s.put( "requestDurationsInMS",             requestDurationsInMS.toString() );
 		s.put( "numberOfSolMapsRetrievedPerReqOp", numOfSolMapsRetrievedPerReq.toString() );
+		s.put( "numberOfMappingsRedirectedToEarlierBatches", Long.valueOf(numberOfMappingsRedirectedToEarlierBatches) );
 
 		if ( statsOfFullRetrievalReqOp != null) {
 			s.put( "statsOfFullRetrievalReqOp",  statsOfFullRetrievalReqOp );
