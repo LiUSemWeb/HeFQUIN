@@ -155,7 +155,7 @@ public class SPARQLRequestProcessorImpl implements SPARQLRequestProcessor
 
 		final List<SolutionMapping> solMaps = new ArrayList<>();
 		if ( result )
-			solMaps.add( SolutionMappingUtils.createSolutionMapping( new QuerySolutionMap() ) );
+			solMaps.add( SolutionMappingUtils.createSolutionMapping() );
 
 		qe.close();
 
