@@ -14,6 +14,8 @@ import se.liu.ida.hefquin.base.utils.Stats;
 
 public abstract class SolutionMappingsIndexBase implements SolutionMappingsIndex
 {
+	private int size = 0;
+
 	@Override
 	public Stats getStats() {
 		// TODO
@@ -26,41 +28,83 @@ public abstract class SolutionMappingsIndexBase implements SolutionMappingsIndex
 	}
 
 	@Override
+	public final int size() {
+		return size;
+	}
+
+	@Override
+	public final boolean isEmpty() {
+		return size == 0;
+	}
+
+	@Override
 	public boolean containsAll( final Collection<?> c ) {
-		for ( Object o : c ) {
-			if ( ! contains(o) ) {
-				return false;
-			}
+		if ( size == 0 && ! c.isEmpty() )
+			return false;
+
+		for ( final Object o : c ) {
+			if ( ! contains(o) ) return false;
 		}
 
 		return true;
 	}
 
 	@Override
-	public boolean addAll( final Collection<? extends SolutionMapping> c ) {
+	public final boolean addAll( final Collection<? extends SolutionMapping> c ) {
 		boolean changed = false;
-		for ( SolutionMapping sm : c ) {
+		for ( final SolutionMapping sm : c ) {
 			changed = add(sm) || changed;
 		}
+
 		return changed;
 	}
 
 	@Override
-	public boolean removeAll( final Collection<?> c ) {
+	public final boolean add( final SolutionMapping sm ) {
+		final boolean added = _add(sm);
+
+		if ( added ) size++;
+
+		return added;
+	}
+
+	protected abstract boolean _add( SolutionMapping e );
+
+	@Override
+	public final void clear() {
+		_clear();
+		size = 0;
+	}
+
+	protected abstract void _clear();
+
+	@Override
+	public final boolean removeAll( final Collection<?> c ) {
 		boolean changed = false;
-		for ( Object o : c ) {
+		for ( final Object o : c ) {
 			changed = remove(o) || changed;
 		}
+
 		return changed;
 	}
 
 	@Override
-	public boolean retainAll( final Collection<?> c ) {
+	public final boolean remove( final Object o ) {
+		if ( o instanceof SolutionMapping sm ) {
+			final boolean removed = _remove(sm);
+			if ( removed ) size--;
+			return removed;
+		}
+		else
+			return false;
+	}
+
+	protected boolean _remove( final SolutionMapping sm ) {
 		throw new UnsupportedOperationException();
 	}
 
 	@Override
-	public boolean remove(Object o) {
+	public final boolean retainAll( final Collection<?> c ) {
 		throw new UnsupportedOperationException();
 	}
 

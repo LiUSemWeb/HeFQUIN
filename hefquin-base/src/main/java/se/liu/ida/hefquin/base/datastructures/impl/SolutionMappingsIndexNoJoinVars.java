@@ -38,7 +38,7 @@ public class SolutionMappingsIndexNoJoinVars extends SolutionMappingsIndexBase
 	}
 
 	@Override
-	public boolean add( final SolutionMapping sm ) {
+	protected boolean _add( final SolutionMapping sm ) {
 		return indexedSolMaps.add(sm);
 	}
 
@@ -71,23 +71,13 @@ public class SolutionMappingsIndexNoJoinVars extends SolutionMappingsIndexBase
 	}
 
 	@Override
-	public void clear() {
+	protected void _clear() {
 		indexedSolMaps.clear();
 	}
 
 	@Override
 	public boolean contains( final Object obj ) {
 		throw new UnsupportedOperationException();
-	}
-
-	@Override
-	public boolean isEmpty() {
-		return indexedSolMaps.isEmpty();
-	}
-
-	@Override
-	public int size() {
-		return indexedSolMaps.size();
 	}
 
 }

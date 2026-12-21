@@ -60,7 +60,7 @@ import se.liu.ida.hefquin.base.data.utils.SolutionMappingsIteratorOverCollection
 public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 {
 	protected final Map<List<Node>, List<SolutionMapping>> map = new HashMap<>();
-	protected final List<Var> joinVariables;
+	protected final List<Var> indexVariables;
 	protected final boolean dropDuplicates;
 
 	/**
@@ -76,7 +76,7 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 	public SolutionMappingsHashTable( final List<Var> joinVariables,
 	                                  final boolean dropDuplicates ){
 		assert ! joinVariables.isEmpty();
-		this.joinVariables = joinVariables;
+		this.indexVariables = joinVariables;
 		this.dropDuplicates = dropDuplicates;
 	}
 
@@ -86,34 +86,23 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 	}
 
 	@Override
-	public int size() {
-		int size = 0;
-		final Iterator<List<SolutionMapping>> li = map.values().iterator();
-		while( li.hasNext() ){
-			size = size + li.next().size();
-		}
-		return size;
-	}
+	public boolean contains( final Object o ) {
+		if ( isEmpty() ) return false;
 
-	@Override
-	public boolean isEmpty() {
-		for ( final List<SolutionMapping> l : map.values() ) {
-			if ( ! l.isEmpty() ) {
-				return false;
+		if( o instanceof SolutionMapping sm ) {
+			if ( ! hasAllIndexVariables(sm) ) return false;
+
+			final List<Node> valKeys = getVarKeys(sm);
+			assert valKeys != null;
+			final List<SolutionMapping> solMapList = map.get(valKeys);
+
+			if ( solMapList == null ) return false;
+
+			for ( final SolutionMapping sm2 : solMapList ) {
+				if ( sm == sm2 || SolutionMappingUtils.equals(sm, sm2) )
+					return true;
 			}
 		}
-		return true;
-	}
-
-	@Override
-	public boolean contains( final Object o ) {
-        if( o instanceof SolutionMapping ){
-            final SolutionMapping sm = (SolutionMapping) o;
-            for ( final SolutionMapping sm2 : getJoinPartners(sm)) {
-                if ( sm == sm2 || SolutionMappingUtils.equals(sm, sm2) )
-                    return true;
-            }
-        }
 
 		return false;
 	}
@@ -124,57 +113,57 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 	}
 
 	@Override
-	public boolean add( final SolutionMapping e ) {
-		final List<Node> valKeys = getVarKeys(e);
+	protected boolean _add( final SolutionMapping sm ) {
+		final List<Node> valKeys = getVarKeys(sm);
 
-		if ( valKeys != null ){
-			List<SolutionMapping> solMapList = map.get(valKeys);
-			if ( solMapList == null) {
-				solMapList = new ArrayList<>();
-				map.put(valKeys, solMapList);
-			}
-			else if ( dropDuplicates && solMapList.contains(e) ) {
-				// Ignore the given solution mapping if it is a duplicate
-				// of an earlier-added solution mapping and we are in the
-				// drop-duplicates mode.
-				return false;
-			}
+		if ( valKeys == null ) {
+			throw new IllegalArgumentException("The given solution mapping (" + sm.toString() + ") does not have a value for one of the index variables (" + indexVariables.toString() + ").");
+		}
 
-			solMapList.add(e);
-			return true;
+		List<SolutionMapping> solMapList = map.get(valKeys);
+		if ( solMapList == null) {
+			solMapList = new ArrayList<>();
+			map.put(valKeys, solMapList);
 		}
-		else {
-			throw new IllegalArgumentException();
+		else if ( dropDuplicates && solMapList.contains(sm) ) {
+			// Ignore the given solution mapping if it is a duplicate
+			// of an earlier-added solution mapping and we are in the
+			// drop-duplicates mode.
+			return false;
 		}
+
+		solMapList.add(sm);
+		return true;
 	}
 
 	@Override
-	public void clear() {
+	protected void _clear() {
 		for ( final List<SolutionMapping> l : map.values() ) {
 			l.clear();
 		}
+
 		map.clear();
 	}
 
 	@Override
-	public Iterable<SolutionMapping> getJoinPartners( final SolutionMapping sm )
-	{
-		final List<Node> valKeys = getVarKeys(sm);
-		if ( valKeys == null ){
+	public Iterable<SolutionMapping> getJoinPartners( final SolutionMapping sm ) {
+		if ( ! hasAllIndexVariables(sm) ) {
 			return getAllSolutionMappings();
 		}
 		else {
+			final List<Node> valKeys = getVarKeys(sm);
+			assert valKeys != null;
 			return returnLookupResultOrEmptyList(valKeys);
 		}
 	}
 
 	@Override
-	public Iterable<SolutionMapping> findSolutionMappings( final Var var, final Node value )
-	{
-		if ( ! joinVariables.contains(var) ) {
+	public Iterable<SolutionMapping> findSolutionMappings( final Var var,
+	                                                       final Node value ) {
+		if ( ! indexVariables.contains(var) ) {
 			return getAllSolutionMappings();
 		}
-		else if ( joinVariables.size() > 1 ) {
+		else if ( indexVariables.size() > 1 ) {
 			return findSolutionMappingsLastResort(var, value);
 		}
 		else {
@@ -186,14 +175,13 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 	@Override
 	public Iterable<SolutionMapping> findSolutionMappings(
 			final Var var1, final Node value1,
-			final Var var2, final Node value2 )
-	{
-		if ( joinVariables.size() == 1 ) {
-			if ( joinVariables.contains(var1) ) {
+			final Var var2, final Node value2 ) {
+		if ( indexVariables.size() == 1 ) {
+			if ( indexVariables.contains(var1) ) {
 				final Iterable<SolutionMapping> it = findSolutionMappings(var1, value1);
 				return FilteringIteratorForSolMaps_OneVarBinding.createAsIterable(it, var2, value2);
 			}
-			else if ( joinVariables.contains(var2) ) {
+			else if ( indexVariables.contains(var2) ) {
 				final Iterable<SolutionMapping> it = findSolutionMappings(var2, value2);
 				return FilteringIteratorForSolMaps_OneVarBinding.createAsIterable(it, var1, value1);
 			}
@@ -202,20 +190,20 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 			}
 		}
 
-		if ( joinVariables.size() > 2 ) {
+		if ( indexVariables.size() > 2 ) {
 			return findSolutionMappingsLastResort(var1, value1, var2, value2);
 		}
 
 		// at this point we know that joinVariables.size() == 2
 
-		if (    (joinVariables.contains(var1) && ! joinVariables.contains(var2))
-		     || (joinVariables.contains(var2) && ! joinVariables.contains(var1)) )
+		if (    (indexVariables.contains(var1) && ! indexVariables.contains(var2))
+		     || (indexVariables.contains(var2) && ! indexVariables.contains(var1)) )
 		{
 			return findSolutionMappingsLastResort(var1, value1, var2, value2);
 		}
 
 		final List<Node> valKeyL = new ArrayList<>();
-		for ( final Var v : joinVariables ) {
+		for ( final Var v : indexVariables ) {
 			if( v.equals(var1) ) {
 				valKeyL.add(value1);
 			}
@@ -233,11 +221,11 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 			final Var var2, final Node value2,
 			final Var var3, final Node value3 )
 	{
-		final boolean c1 = joinVariables.contains(var1);
-		final boolean c2 = joinVariables.contains(var2);
-		final boolean c3 = joinVariables.contains(var3);
+		final boolean c1 = indexVariables.contains(var1);
+		final boolean c2 = indexVariables.contains(var2);
+		final boolean c3 = indexVariables.contains(var3);
 
-		if ( joinVariables.size() == 1 ) {
+		if ( indexVariables.size() == 1 ) {
 			if ( c1 ) {
 				final Iterable<SolutionMapping> it = findSolutionMappings(var1, value1);
 				return FilteringIteratorForSolMaps_TwoVarsBindings.createAsIterable(it, var2, value2, var3, value3);
@@ -255,7 +243,7 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 			}
 		}
 
-		if ( joinVariables.size() == 2 ) {
+		if ( indexVariables.size() == 2 ) {
 			if ( c1 && c2 ) {
 				final Iterable<SolutionMapping> it = findSolutionMappings(var1, value1, var2, value2);
 				return FilteringIteratorForSolMaps_OneVarBinding.createAsIterable(it, var3, value3);
@@ -273,7 +261,7 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 			}
 		}
 
-		if ( joinVariables.size() > 3 ) {
+		if ( indexVariables.size() > 3 ) {
 			return findSolutionMappingsLastResort(var1, value1, var2, value2, var3, value3);
 		}
 
@@ -285,8 +273,8 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 
 		// at this point we know that joinVariables consists of exactly the three given variables
 
-		final List<Node> valKeyL = new ArrayList<>();
-		for ( final Var v : joinVariables ) {
+		final List<Node> valKeyL = new ArrayList<>( indexVariables.size() );
+		for ( final Var v : indexVariables ) {
 			if( v.equals(var1) ) {
 				valKeyL.add(value1);
 			}
@@ -301,26 +289,48 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 		return returnLookupResultOrEmptyList(valKeyL);
 	}
 
-	protected List<Node> getVarKeys(final SolutionMapping e){
-		final Binding solMapBinding = e.asJenaBinding();
-		final List<Node> valKeys = new ArrayList<>();
+	/**
+	 * Returns {@code true} if the given solution is defined for all
+	 * index variables ({@link #indexVariables}).
+	 */
+	protected boolean hasAllIndexVariables( final SolutionMapping sm ){
+		final Binding solMapBinding = sm.asJenaBinding();
 
-		for ( final Var v : joinVariables ) {
+		for ( final Var v : indexVariables ) {
+			if ( ! solMapBinding.contains(v) ) return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Returns a list consisting of the RDF terms that the given solution
+	 * mapping has for the index variables, in the order of the variables
+	 * in which these variables are listed in {@link #indexVariables}. If
+	 * the given solution mapping is undefined for one (or more) of the
+	 * index variables, then {@code null} is returned.
+	 */
+	protected List<Node> getVarKeys( final SolutionMapping sm ){
+		final Binding solMapBinding = sm.asJenaBinding();
+
+		final List<Node> valKeys = new ArrayList<>( indexVariables.size() );
+		for ( final Var v : indexVariables ) {
 			final Node n = solMapBinding.get(v);
 			if ( n == null ){
 				return null;
 			}
 			valKeys.add(n);
 		}
+
 		return valKeys;
 	}
 
 	protected Iterable<SolutionMapping> returnLookupResultOrEmptyList( final List<Node> indexKey ) {
 		final List<SolutionMapping> solMapList = map.get(indexKey);
 		
-		// return an empty list if index look-up was unsuccessful
-		if ( solMapList == null) {
-			return Arrays.asList();
+		// Return an empty list if the index look-up was unsuccessful.
+		if ( solMapList == null ) {
+			return List.of();
 		}
 
 		return solMapList;
