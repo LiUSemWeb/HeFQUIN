@@ -3,7 +3,6 @@ package se.liu.ida.hefquin.engine.federation.access.utils;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 
 import se.liu.ida.hefquin.base.utils.CompletableFutureUtils;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpMultiRequest;
@@ -11,14 +10,12 @@ import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpRequest;
 import se.liu.ida.hefquin.engine.queryproc.QueryProcContext;
 import se.liu.ida.hefquin.federation.FederationMember;
 import se.liu.ida.hefquin.federation.access.*;
-import se.liu.ida.hefquin.federation.access.impl.req.BRTPFRequestImpl;
-import se.liu.ida.hefquin.federation.access.impl.req.TPFRequestImpl;
 import se.liu.ida.hefquin.federation.members.BRTPFServer;
 import se.liu.ida.hefquin.federation.members.Neo4jServer;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 import se.liu.ida.hefquin.federation.members.TPFServer;
 
-public class FederationAccessUtils
+public class FederationAccessUtilsExt extends FederationAccessUtils
 {
 	public static DataRetrievalResponse<?>[] performRequest( final QueryProcContext ctx,
 	                                                         final LogicalOpRequest<?,?>... reqOps )
@@ -172,48 +169,6 @@ public class FederationAccessUtils
 
 			throw new FederationAccessException(msg, cause, req, fm);
 		}
-	}
-
-	public static < ReqType extends DataRetrievalRequest,
-	                RespType extends DataRetrievalResponse<?>,
-	                MemberType extends FederationMember >
-	RespType performRequest( final QueryProcContext ctx,
-	                         final ReqType req,
-	                         final MemberType fm ) throws FederationAccessException
-	{
-		final FederationAccessManager fedAccessMgr = ctx.getFederationAccessMgr();
-		final CompletableFuture<RespType> f = fedAccessMgr.issueRequest( req, fm, ctx.ignoreRetrievalCache() );
-
-		try {
-			return f.get();
-		}
-		catch ( final InterruptedException e ) {
-			final String msg = "Unexpected interruption when getting the " +
-					"response to a data retrieval request to the federation " +
-					"member with service URI " + fm.getServiceURI() +
-					"(interruption message: " + e.getMessage() + ")";
-			throw new FederationAccessException(msg, e, req, fm);
-		}
-		catch ( final ExecutionException e ) {
-			final String msg = "Getting the response to a data retrieval " +
-					"request to the federation member with service URI " +
-					fm.getServiceURI() + " caused an exception with the " +
-					"following message: " + e.getMessage();
-			throw new FederationAccessException(msg, e, req, fm);
-		}
-	}
-
-	public static TPFRequest ensureTPFRequest( final TriplePatternRequest req ) {
-		if ( req instanceof TPFRequest t ) return t;
-
-		return new TPFRequestImpl( req.getQueryPattern() );
-	}
-
-	public static BRTPFRequest ensureBRTPFRequest( final BindingsRestrictedTriplePatternRequest req ) {
-		if ( req instanceof BRTPFRequest b ) return b;
-
-		return new BRTPFRequestImpl( req.getTriplePattern(),
-		                             req.getSolutionMappings() );
 	}
 
 }

@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import se.liu.ida.hefquin.base.data.SolutionMapping;
-import se.liu.ida.hefquin.engine.federation.access.utils.FederationAccessUtils;
+import se.liu.ida.hefquin.engine.federation.access.utils.FederationAccessUtilsExt;
 import se.liu.ida.hefquin.engine.queryplan.executable.ExecOpExecutionException;
 import se.liu.ida.hefquin.engine.queryplan.executable.IntermediateResultElementSink;
 import se.liu.ida.hefquin.engine.queryplan.executable.impl.ExecutableOperatorStatsImpl;
@@ -44,7 +44,7 @@ public class ExecOpRequestSPARQL<ReqType extends DataRetrievalRequest,
 
 		final SolMapsResponse response;
 		try {
-			response = FederationAccessUtils.performRequest(ctx, req, fm);
+			response = FederationAccessUtilsExt.performRequest(ctx.getFederationAccessMgr(), ctx.ignoreRetrievalCache(), req, fm);
 		}
 		catch ( final FederationAccessException e ) {
 			throw new ExecOpExecutionException( e.getMessage(), e, this );

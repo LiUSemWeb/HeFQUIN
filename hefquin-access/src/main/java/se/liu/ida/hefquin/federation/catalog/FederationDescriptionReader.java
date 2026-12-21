@@ -1,7 +1,5 @@
 package se.liu.ida.hefquin.federation.catalog;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -30,6 +28,7 @@ import org.apache.jena.vocabulary.XSD;
 import se.liu.ida.hefquin.base.data.VocabularyMapping;
 import se.liu.ida.hefquin.base.data.mappings.impl.VocabularyMappingWrappingImpl;
 import se.liu.ida.hefquin.base.net.http.HttpClientProvider;
+import se.liu.ida.hefquin.base.utils.URIUtils;
 import se.liu.ida.hefquin.engine.wrappers.graphql.GraphQLException;
 import se.liu.ida.hefquin.engine.wrappers.graphql.GraphQLSchemaInitializer;
 import se.liu.ida.hefquin.engine.wrappers.graphql.data.GraphQLSchema;
@@ -75,9 +74,10 @@ public class FederationDescriptionReader
 
 	public static FederationCatalog readFromModels( final List<Model> fds ) {
 		final Model mergedModel = ModelFactory.createDefaultModel();
-		for ( final Model fd : fds ) {
-			mergedModel.add(fd);
-		}
+		if ( fds != null )
+			for ( final Model fd : fds ) {
+				mergedModel.add(fd);
+			}
 		return instance.parseFedDescr(mergedModel);
 	}
 
@@ -518,7 +518,7 @@ public class FederationDescriptionReader
 	                                                 final String uri,
 	                                                 final AuthenticationInformation authInfo,
 	                                                 final VocabularyMapping vm ) {
-		verifyExpectedURI(uri);
+		URIUtils.verifyExpectedURI(uri);
 		return new SPARQLEndpointImpl( serviceURI, uri, authInfo, vm );
 	}
 
@@ -526,7 +526,7 @@ public class FederationDescriptionReader
 	                                            final String uri,
 	                                            final AuthenticationInformation authInfo,
 	                                            final VocabularyMapping vm ) {
-		verifyExpectedURI(uri);
+		URIUtils.verifyExpectedURI(uri);
 		return new TPFServerImpl(serviceURI, uri, authInfo, vm);
 	}
 
@@ -534,21 +534,21 @@ public class FederationDescriptionReader
 	                                              final String uri,
 	                                              final AuthenticationInformation authInfo,
 	                                              final VocabularyMapping vm ) {
-		verifyExpectedURI(uri);
+		URIUtils.verifyExpectedURI(uri);
 		return new BRTPFServerImpl(serviceURI, uri, authInfo, vm);
 	}
 
 	protected FederationMember createNeo4jServer( final Node serviceURI,
 	                                              final String uri,
 	                                              final AuthenticationInformation authInfo ) {
-		verifyExpectedURI(uri);
+		URIUtils.verifyExpectedURI(uri);
 		return new Neo4jServerImpl(serviceURI, uri, authInfo);
 	}
 
 	protected FederationMember createGraphQLServer( final Node serviceURI,
 	                                                final String uri,
 	                                                final AuthenticationInformation authInfo ) {
-		verifyExpectedURI(uri);
+		URIUtils.verifyExpectedURI(uri);
 
 		final GraphQLSchemaInitializer init = new GraphQLSchemaInitializerImpl();
 
@@ -618,26 +618,6 @@ public class FederationDescriptionReader
 		}
 
 		return addrStr;
-	}
-
-	/**
-	 * Verifies that the given string represents an HTTP URI
-	 * or an HTTPS URI and, if so, returns that URI.
-	 */
-	protected URI verifyExpectedURI( final String uriString ) {
-		final URI uri;
-		try {
-			uri = new URI(uriString);
-			if (    ! uri.isAbsolute()
-			     || ! (uri.getScheme().equals("http") || uri.getScheme().equals("https")) ) {
-				throw new IllegalArgumentException( "The following URI is of an unexpected type; it should be an HTTP URI or an HTTPS URI: " + uriString );
-			}
-		}
-		catch ( final URISyntaxException ex ) {
-			throw new IllegalArgumentException("URI parse exception (" + ex.getMessage() + ")");
-		}
-
-		return uri;
 	}
 
 	/**
