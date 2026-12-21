@@ -25,8 +25,10 @@ public class FederationMemberUtils
 	 * a SPARQL endpoint. If it does, a new federation member is created, added
 	 * to the federation catalog, and returned.
 	 *
-	 * @param serviceURI the URI identifying the service
-	 * @param fedCatalog the federation catalog to look up and potentially update
+	 * @param serviceURI           the URI identifying the service
+	 * @param fedCatalog           the federation catalog to look up and potentially update
+	 * @param fedAccessMgr         the federation access manager used to execute the discovery request
+	 * @param ignoreRetrievalCache whether to bypass the retrieval cache when executing the discovery request
 	 * @return the existing or newly created federation member, or null if the
 	 *         URI is invalid or does not identify a reachable SPARQL endpoint
 	 */
@@ -61,11 +63,15 @@ public class FederationMemberUtils
 	 * Attempts to determine whether the given service URI identifies a SPARQL
 	 * endpoint by executing an ASK query against it.
 	 *
-	 * @param serviceURI the URI of the service to check
+	 * @param serviceURI           the URI of the service to check
+	 * @param fedAccessMgr         the federation access manager used to execute the ASK request
+	 * @param ignoreRetrievalCache whether to bypass the retrieval cache when executing the request
 	 * @return the discovered SPARQL endpoint if the request succeeds and the
 	 *         response contains one solution mapping; null otherwise
 	 */
-	public static SPARQLEndpoint tryGetSPARQLEndpoint( final String serviceURI, final FederationAccessManager fedAccessMgr, final boolean ignoreRetrievalCache ) {
+	public static SPARQLEndpoint tryGetSPARQLEndpoint( final String serviceURI,
+	                                                   final FederationAccessManager fedAccessMgr,
+	                                                   final boolean ignoreRetrievalCache ) {
 		final SPARQLEndpoint fm = new SPARQLEndpointImpl(NodeFactory.createURI(serviceURI), serviceURI, null, null);
 
 		final Query query = QueryFactory.create("ASK {}");
