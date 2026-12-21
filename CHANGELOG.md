@@ -13,6 +13,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Changed
 - Use a hash join for the local post-processing in the sequential implementation of bind join ([#813](https://github.com/LiUSemWeb/HeFQUIN/pull/813)).
 - Extend hash indexes for solution mappings with option for enforcing set semantics ([#812](https://github.com/LiUSemWeb/HeFQUIN/pull/812)).
+- Avoid creating unnecessary Java objects in the hash indexes for solution mappings ([#817](https://github.com/LiUSemWeb/HeFQUIN/pull/817)).
 - Minor extension of the printing functionality for (RML-based) mapping expressions ([#810](https://github.com/LiUSemWeb/HeFQUIN/pull/810)).
 ### Planned for Next Release
 - SHACL shapes for the federation description vocabulary ([#537](https://github.com/LiUSemWeb/HeFQUIN/issues/537)).
