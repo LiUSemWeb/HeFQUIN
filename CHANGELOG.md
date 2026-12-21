@@ -11,6 +11,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Example RML mapping and corresponding JSON source file added to the examples directory ([#810](https://github.com/LiUSemWeb/HeFQUIN/pull/810)).
 - New physical plan rewriting rule that removes unnecessary deduplication operators ([#779](https://github.com/LiUSemWeb/HeFQUIN/pull/779)).
 ### Changed
+- SPARQL endpoints do not anymore need to be specified in the federation description ([#809](https://github.com/LiUSemWeb/HeFQUIN/pull/809)).
 - Use a hash join for the local post-processing in the sequential implementation of bind join ([#813](https://github.com/LiUSemWeb/HeFQUIN/pull/813)).
 - Extend hash indexes for solution mappings with option for enforcing set semantics ([#812](https://github.com/LiUSemWeb/HeFQUIN/pull/812)).
 - Avoid creating unnecessary Java objects in the hash indexes for solution mappings ([#817](https://github.com/LiUSemWeb/HeFQUIN/pull/817)).
