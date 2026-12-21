@@ -5,7 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import se.liu.ida.hefquin.engine.federation.access.utils.FederationAccessUtils;
+import se.liu.ida.hefquin.engine.federation.access.utils.FederationAccessUtilsExt;
 import se.liu.ida.hefquin.engine.queryplan.info.QueryPlanProperty;
 import se.liu.ida.hefquin.engine.queryplan.info.QueryPlanningInfo;
 import se.liu.ida.hefquin.engine.queryplan.info.QueryPlanProperty.Quality;
@@ -194,7 +194,7 @@ public class RequestBasedCardinalityEstimator implements CardinalityEstimator
 
 		final CardinalityResponse[] resps;
 		try {
-			resps = FederationAccessUtils.performCardinalityRequests(ctx, reqOps, mreqOps);
+			resps = FederationAccessUtilsExt.performCardinalityRequests(ctx, reqOps, mreqOps);
 		}
 		catch ( final FederationAccessException e ) {
 			// If the cardinality requests fail, we need to guess. For the

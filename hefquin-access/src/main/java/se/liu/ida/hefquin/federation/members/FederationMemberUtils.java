@@ -7,12 +7,13 @@ import org.apache.jena.query.QueryFactory;
 import se.liu.ida.hefquin.base.query.impl.SPARQLQueryImpl;
 import se.liu.ida.hefquin.base.utils.URIUtils;
 import se.liu.ida.hefquin.federation.FederationMember;
+import se.liu.ida.hefquin.federation.access.FederationAccessException;
+import se.liu.ida.hefquin.federation.access.FederationAccessManager;
+import se.liu.ida.hefquin.federation.access.FederationAccessUtils;
 import se.liu.ida.hefquin.federation.access.SPARQLRequest;
 import se.liu.ida.hefquin.federation.access.SolMapsResponse;
 import se.liu.ida.hefquin.federation.access.UnsupportedOperationDueToRetrievalError;
 import se.liu.ida.hefquin.federation.access.impl.req.SPARQLRequestImpl;
-import se.liu.ida.hefquin.federation.access.impl.reqproc.SPARQLRequestProcessor;
-import se.liu.ida.hefquin.federation.access.impl.reqproc.SPARQLRequestProcessorImpl;
 import se.liu.ida.hefquin.federation.catalog.FederationCatalog;
 import se.liu.ida.hefquin.federation.members.impl.SPARQLEndpointImpl;
 
@@ -30,7 +31,9 @@ public class FederationMemberUtils
 	 *         URI is invalid or does not identify a reachable SPARQL endpoint
 	 */
 	public static FederationMember getFederationMember( final String serviceURI,
-	                                                    final FederationCatalog fedCatalog ) {
+	                                                    final FederationCatalog fedCatalog,
+	                                                    final FederationAccessManager fedAccessMgr,
+	                                                    final boolean ignoreRetrievalCache ) {
 		FederationMember fm = fedCatalog.getFederationMemberByURI( serviceURI );
 
 		if ( fm != null )
@@ -39,7 +42,7 @@ public class FederationMemberUtils
 		if ( URIUtils.tryParseExpectedURI(serviceURI) == null )
 			return null;
 
-		fm = tryGetSPARQLEndpoint(serviceURI);
+		fm = tryGetSPARQLEndpoint(serviceURI, fedAccessMgr, ignoreRetrievalCache);
 		if ( fm == null )
 			return null;
 
@@ -62,14 +65,18 @@ public class FederationMemberUtils
 	 * @return the discovered SPARQL endpoint if the request succeeds and the
 	 *         response contains one solution mapping; null otherwise
 	 */
-	public static SPARQLEndpoint tryGetSPARQLEndpoint( final String serviceURI ) {
+	public static SPARQLEndpoint tryGetSPARQLEndpoint( final String serviceURI, final FederationAccessManager fedAccessMgr, final boolean ignoreRetrievalCache ) {
 		final SPARQLEndpoint fm = new SPARQLEndpointImpl(NodeFactory.createURI(serviceURI), serviceURI, null, null);
 
 		final Query query = QueryFactory.create("ASK {}");
 		final SPARQLRequest req = new SPARQLRequestImpl(new SPARQLQueryImpl(query));
 
-		final SPARQLRequestProcessor processor = new SPARQLRequestProcessorImpl();
-		final SolMapsResponse response = processor.performRequest(req, fm);
+		final SolMapsResponse response;
+		try {
+			response = FederationAccessUtils.performRequest(fedAccessMgr, ignoreRetrievalCache, req, fm);
+		} catch ( final FederationAccessException e ) {
+			return null;
+		}
 
 		try {
 			if (   ! response.isError()

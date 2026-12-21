@@ -33,7 +33,7 @@ public abstract class SourcePlannerImplTestBase extends EngineTestBase
 	                                         final FederationCatalog fedCat )
 			 throws SourcePlanningException
 	{
-		final QueryProcContext ctx = new QueryProcContextForTests(fedCat);
+		final QueryProcContext ctx = new QueryProcContextForTests(fedCat, new FederationAccessManagerForTest());
 
 		return createSourcePlanner().createSourceAssignment(query, ctx).object1;
 	}

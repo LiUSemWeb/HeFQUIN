@@ -2,7 +2,7 @@ package se.liu.ida.hefquin.engine.queryproc.impl.poptimizer.simple;
 
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.base.query.utils.ExpectedVariablesUtils;
-import se.liu.ida.hefquin.engine.federation.access.utils.FederationAccessUtils;
+import se.liu.ida.hefquin.engine.federation.access.utils.FederationAccessUtilsExt;
 import se.liu.ida.hefquin.engine.queryplan.executable.impl.ops.BaseForExecOpSequentialBindJoin;
 import se.liu.ida.hefquin.engine.queryplan.info.QueryPlanningInfo;
 import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpRequest;
@@ -61,7 +61,7 @@ public class CardinalityBasedGreedyJoinPlanOptimizerImpl extends JoinPlanOptimiz
             // requests for the above list of request operators.
             final CardinalityResponse[] resps;
             try {
-                resps = FederationAccessUtils.performCardinalityRequests(ctx, reqOpsOfAllSubPlans, null);
+                resps = FederationAccessUtilsExt.performCardinalityRequests(ctx, reqOpsOfAllSubPlans, null);
             }
             catch ( final FederationAccessException e ) {
                 throw new PhysicalOptimizationException("Issuing a cardinality request caused an exception.", e);
@@ -117,10 +117,10 @@ public class CardinalityBasedGreedyJoinPlanOptimizerImpl extends JoinPlanOptimiz
          * that this plan is a sub-plan of a source assignment (hence,
          * assuming that this plan can only be either a single request,
          * a filter over a request, or a union with requests).
-         * 
+         *
          * The extracted request operators will be order in the order in
          * which they are discovered by a depth-first traversal of the
-         * given plan.   
+         * given plan.
          */
         protected List<LogicalOpRequest<?,?>> extractAllRequestOpsFromSourceAssignment( final PhysicalPlan plan ) {
             final PhysicalOperator pop = plan.getRootOperator();
