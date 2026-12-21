@@ -81,33 +81,25 @@ public class SolutionMappingsHashTableBasedOnTwoVars extends SolutionMappingsInd
     }
 
     @Override
-    public int size() {
-        int size = 0;
-        for ( final Map<Node, List<SolutionMapping>> mapIn : map.values() ) {
-            for ( final List<SolutionMapping> li : mapIn.values() ){
-                size = size + li.size();
-            }
-        }
-        return size;
-    }
-
-    @Override
-    public boolean isEmpty() {
-        for ( final Map<Node, List<SolutionMapping>> mapIn : map.values() ) {
-            for ( final List<SolutionMapping> li : mapIn.values()){
-                if ( ! li.isEmpty() ) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    @Override
     public boolean contains( final Object o ) {
-        if( o instanceof SolutionMapping ){
-            final SolutionMapping sm = (SolutionMapping) o;
-            for ( final SolutionMapping sm2 : getJoinPartners(sm)) {
+        if ( isEmpty() ) return false;
+
+        if ( o instanceof SolutionMapping sm ) {
+            final Binding solMapBinding = sm.asJenaBinding();
+
+            final Node n1 = solMapBinding.get(joinVar1);
+            if ( n1 == null ) return false;
+
+            final Node n2 = solMapBinding.get(joinVar2);
+            if ( n2 == null ) return false;
+
+            final Map<Node, List<SolutionMapping>> mapIn = map.get(n1);
+            if ( mapIn == null ) return false;
+
+            final List<SolutionMapping> solMaps = mapIn.get(n2);
+            if ( solMaps == null ) return false;
+
+            for ( final SolutionMapping sm2 : solMaps ) {
                 if ( sm == sm2 || SolutionMappingUtils.equals(sm, sm2) )
                     return true;
             }
@@ -122,18 +114,20 @@ public class SolutionMappingsHashTableBasedOnTwoVars extends SolutionMappingsInd
     }
 
     @Override
-    public boolean add( final SolutionMapping e ) {
-        final Binding solMapBinding = e.asJenaBinding();
-        final Node n1 = solMapBinding.get(joinVar1);
-        final Node n2 = solMapBinding.get(joinVar2);
+    protected boolean _add( final SolutionMapping sm ) {
+        final Binding solMapBinding = sm.asJenaBinding();
 
-        if (n1 == null || n2 == null){
-            throw new IllegalArgumentException();
-        }
+        final Node n1 = solMapBinding.get(joinVar1);
+        if ( n1 == null )
+            throw new IllegalArgumentException("The given solution mapping (" + sm.toString() + ") does not have a value for the index variable " + joinVar1.toString() + ".");
+
+        final Node n2 = solMapBinding.get(joinVar2);
+        if ( n2 == null )
+            throw new IllegalArgumentException("The given solution mapping (" + sm.toString() + ") does not have a value for the index variable " + joinVar2.toString() + ".");
 
         final Map<Node, List<SolutionMapping>> mapIn = map.get(n1);
         List<SolutionMapping> solMapList;
-        if( mapIn == null){
+        if( mapIn == null ) {
             final Map<Node, List<SolutionMapping>> mapL = new HashMap<>();
             solMapList = new ArrayList<>();
             mapL.put(n2, solMapList);
@@ -145,19 +139,20 @@ public class SolutionMappingsHashTableBasedOnTwoVars extends SolutionMappingsInd
                 solMapList = new ArrayList<>();
                 mapIn.put(n2, solMapList);
             }
-            else if ( dropDuplicates && solMapList.contains(e) ) {
+            else if ( dropDuplicates && solMapList.contains(sm) ) {
                 // Ignore the given solution mapping if it is a duplicate
                 // of an earlier-added solution mapping and we are in the
                 // drop-duplicates mode.
                 return false;
             }
         }
-        solMapList.add(e);
+
+        solMapList.add(sm);
         return true;
     }
 
     @Override
-    public void clear() {
+    protected void _clear() {
         for ( final Map<Node, List<SolutionMapping>> mapIn : map.values() ) {
             for ( final List<SolutionMapping> li : mapIn.values() ) {
                 li.clear();

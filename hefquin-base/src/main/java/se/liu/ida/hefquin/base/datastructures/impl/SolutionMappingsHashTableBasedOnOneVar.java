@@ -52,7 +52,7 @@ import java.util.*;
 public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsIndexBase
 {
     protected final Map<Node, List<SolutionMapping>> map = new HashMap<>();
-    protected final Var joinVar;
+    protected final Var indexVar;
     protected final boolean dropDuplicates;
 
     /**
@@ -67,34 +67,24 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
      */
     public SolutionMappingsHashTableBasedOnOneVar( final Var joinVar,
                                                    final boolean dropDuplicates ) {
-        this.joinVar = joinVar;
+        this.indexVar = joinVar;
         this.dropDuplicates = dropDuplicates;
     }
 
     @Override
-    public int size() {
-        int size = 0;
-        for ( final List<SolutionMapping> li : map.values() ) {
-        	size += li.size();
-        }
-        return size;
-    }
-
-    @Override
-    public boolean isEmpty() {
-    	for ( final List<SolutionMapping> li : map.values() ) {
-    		if ( ! li.isEmpty() ) {
-    			return false;
-    		}
-    	}
-        return true;
-    }
-
-    @Override
     public boolean contains( final Object o ) {
-        if( o instanceof SolutionMapping ){
-            final SolutionMapping sm = (SolutionMapping) o;
-            for ( final SolutionMapping sm2 : getJoinPartners(sm)) {
+        if ( isEmpty() ) return false;
+
+        if( o instanceof SolutionMapping sm ){
+            final Node valKey = getVarKey(sm);
+
+            if ( valKey == null ) return false;
+
+            final List<SolutionMapping> solMapList = map.get(valKey);
+
+            if ( solMapList == null ) return false;
+
+            for ( final SolutionMapping sm2 : solMapList ) {
                 if ( sm == sm2 || SolutionMappingUtils.equals(sm, sm2) )
                     return true;
             }
@@ -109,35 +99,35 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
     }
 
     @Override
-    public boolean add( final SolutionMapping e ) {
-        final Node valKeys = getVarKey(e);
+    protected boolean _add( final SolutionMapping sm ) {
+        final Node valKeys = getVarKey(sm);
 
-        if ( valKeys != null ){
-            List<SolutionMapping> solMapList = map.get(valKeys);
-            if ( solMapList == null ) {
-                solMapList = new ArrayList<>();
-                map.put(valKeys, solMapList);
-            }
-            else if ( dropDuplicates && solMapList.contains(e) ) {
-                // Ignore the given solution mapping if it is a duplicate
-                // of an earlier-added solution mapping and we are in the
-                // drop-duplicates mode.
-                return false;
-            }
+        if ( valKeys == null ) {
+            throw new IllegalArgumentException("The given solution mapping (" + sm.toString() + ") does not have a value for the index variable (" + indexVar.toString() + ").");
+        }
 
-            solMapList.add(e);
-            return true;
+        List<SolutionMapping> solMapList = map.get(valKeys);
+        if ( solMapList == null ) {
+            solMapList = new ArrayList<>();
+            map.put(valKeys, solMapList);
         }
-        else {
-            throw new IllegalArgumentException();
+        else if ( dropDuplicates && solMapList.contains(sm) ) {
+            // Ignore the given solution mapping if it is a duplicate
+            // of an earlier-added solution mapping and we are in the
+            // drop-duplicates mode.
+            return false;
         }
+
+        solMapList.add(sm);
+        return true;
     }
 
     @Override
-    public void clear() {
+    protected void _clear() {
     	for ( final List<SolutionMapping> li : map.values() ) {
     		li.clear();
     	}
+
     	map.clear();
     }
 
@@ -148,7 +138,7 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
      * does not hold, the returned solution mappings are not actually join
      * partners but only candidates for join partners; hence, they still need
      * to be checked for compatibility with the given solution mapping. In
-     * cases in which he assumption is not guaranteed to hold, this index can
+     * cases in which the assumption is not guaranteed to hold, this index can
      * be wrapped by a {@link SolutionMappingsIndexWithPostMatching} which
      * takes care of the compatibility check. 
      */
@@ -160,19 +150,19 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
             return getAllSolutionMappings();
         }
         else {
-            return findSolutionMappings(joinVar, valKeys);
+            return findSolutionMappings(indexVar, valKeys);
         }
     }
 
     @Override
     public Iterable<SolutionMapping> findSolutionMappings( final Var var, final Node value )
     {
-        if ( joinVar.equals(var) ) {
+        if ( indexVar.equals(var) ) {
             final List<SolutionMapping> solMapList = map.get(value);
 
-            // return an empty list if index look-up was unsuccessful
+            // Return an empty list if the index look-up was unsuccessful.
             if ( solMapList == null) {
-                return Arrays.asList();
+                return List.of();
             }
 
             return solMapList;
@@ -187,11 +177,11 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
     		final Var var1, final Node value1,
     		final Var var2, final Node value2 )
     {
-        if ( joinVar.equals(var1) ) {
+        if ( indexVar.equals(var1) ) {
             final Iterable<SolutionMapping> it = findSolutionMappings(var1, value1);
             return FilteringIteratorForSolMaps_OneVarBinding.createAsIterable(it, var2, value2);
         }
-        else if ( joinVar.equals(var2) ) {
+        else if ( indexVar.equals(var2) ) {
             final Iterable<SolutionMapping> it = findSolutionMappings(var2, value2);
             return FilteringIteratorForSolMaps_OneVarBinding.createAsIterable(it, var1, value1);
         }
@@ -206,15 +196,15 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
     		final Var var2, final Node value2,
     		final Var var3, final Node value3 )
     {
-        if ( joinVar.equals(var1) ) {
+        if ( indexVar.equals(var1) ) {
             final Iterable<SolutionMapping> it = findSolutionMappings(var1, value1);
             return FilteringIteratorForSolMaps_TwoVarsBindings.createAsIterable(it, var2, value2, var3, value3);
         }
-        else if ( joinVar.equals(var2) ) {
+        else if ( indexVar.equals(var2) ) {
             final Iterable<SolutionMapping> it = findSolutionMappings(var2, value2);
             return FilteringIteratorForSolMaps_TwoVarsBindings.createAsIterable(it, var1, value1, var3, value3);
         }
-        else if ( joinVar.equals(var3) ) {
+        else if ( indexVar.equals(var3) ) {
             final Iterable<SolutionMapping> it = findSolutionMappings(var3, value3);
             return FilteringIteratorForSolMaps_TwoVarsBindings.createAsIterable(it, var1, value1, var2, value2);
         }
@@ -224,7 +214,7 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
     }
 
     protected Node getVarKey( final SolutionMapping e ) {
-        final Node n = e.asJenaBinding().get(joinVar);
+        final Node n = e.asJenaBinding().get(indexVar);
         return n; // may be null
     }
 
