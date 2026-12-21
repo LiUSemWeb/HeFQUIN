@@ -18,6 +18,17 @@ import se.liu.ida.hefquin.base.data.utils.SolutionMappingsIteratorOverCollection
  * that can be used for indexes that are meant to be used for cases in which
  * adding and probing into the index may not happen concurrently.
  *
+ * When creating this index, it is possible to choose between two options
+ * for handling duplicates when solution mappings are added to the index:
+ * One options is to add any given solution mapping, no matter whether
+ * that solution mapping is a duplicate of an earlier-added solution
+ * mapping or not. The other option is to ignore duplicates; i.e., for
+ * any given solution mapping, add this solution mapping to the index
+ * only if it is not a duplicate of an earlier-added solution mapping.
+ * Hence, by using the first option, the index can cover a multiset of
+ * solution mappings, whereas the second option can be used to enforce
+ * set semantics.
+ *
  * As mentioned above, this implementation assumes that adding and probing
  * into the index may not happen concurrently. Based on this assumption,
  * for every method that returns an {@link Iterable} of solution mappings,
@@ -48,24 +59,30 @@ import se.liu.ida.hefquin.base.data.utils.SolutionMappingsIteratorOverCollection
  */
 public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 {
-	// Having List<Node> as key type for the hash table is probably
-	// not the best choice in terms of efficiency. However, it will have
-	// to do for the moment.
-	// TODO: can this be made more efficient?
 	protected final Map<List<Node>, List<SolutionMapping>> map = new HashMap<>();
 	protected final List<Var> joinVariables;
+	protected final boolean dropDuplicates;
 
-	public SolutionMappingsHashTable( final List<Var> joinVariables ){
+	/**
+	 * @param joinVariables - the list of variables on which this index is built
+     * @param dropDuplicates - if {@code true}, then {@link #add(SolutionMapping)}
+     *                         does not insert the given solution mapping into the
+     *                         index if the index already contains an identical
+     *                         solution mapping; if {@code false}, then the given
+     *                         solution mapping is inserted no matter whether it
+     *                         is a duplicate of an already inserted solution
+     *                         mapping or not
+	 */
+	public SolutionMappingsHashTable( final List<Var> joinVariables,
+	                                  final boolean dropDuplicates ){
 		assert ! joinVariables.isEmpty();
 		this.joinVariables = joinVariables;
+		this.dropDuplicates = dropDuplicates;
 	}
 
-	public SolutionMappingsHashTable( final Var ... vars ) {
-		this( Arrays.asList(vars) );
-	}
-
-	public SolutionMappingsHashTable( final Set<Var> joinVariables ) {
-		this( new ArrayList<>(joinVariables) );
+	public SolutionMappingsHashTable( final Set<Var> joinVariables,
+	                                  final boolean dropDuplicates ) {
+		this( new ArrayList<>(joinVariables), dropDuplicates );
 	}
 
 	@Override
@@ -116,6 +133,13 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 				solMapList = new ArrayList<>();
 				map.put(valKeys, solMapList);
 			}
+			else if ( dropDuplicates && solMapList.contains(e) ) {
+				// Ignore the given solution mapping if it is a duplicate
+				// of an earlier-added solution mapping and we are in the
+				// drop-duplicates mode.
+				return false;
+			}
+
 			solMapList.add(e);
 			return true;
 		}

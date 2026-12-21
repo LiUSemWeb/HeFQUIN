@@ -73,8 +73,8 @@ public class ExecOpSymmetricHashJoin extends BinaryExecutableOpBase
 		if ( certainJoinVars.size() == 1 ) {
 			final Var joinVar = certainJoinVars.iterator().next();
 			log.debug( "Using one-variable hash table for join variable {}.", joinVar );
-			solMHashTableL = new SolutionMappingsHashTableBasedOnOneVar(joinVar);
-			solMHashTableR = new SolutionMappingsHashTableBasedOnOneVar(joinVar);
+			solMHashTableL = new SolutionMappingsHashTableBasedOnOneVar(joinVar, mayReduce);
+			solMHashTableR = new SolutionMappingsHashTableBasedOnOneVar(joinVar, mayReduce);
 		}
 		else if ( certainJoinVars.size() == 2 ) {
 			final Iterator<Var> liVar = certainJoinVars.iterator();
@@ -83,13 +83,13 @@ public class ExecOpSymmetricHashJoin extends BinaryExecutableOpBase
 
 			log.debug( "Using two-variable hash table for join variables {}, {}.", joinVar1, joinVar2 );
 
-			solMHashTableL = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2);
-			solMHashTableR = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2);
+			solMHashTableL = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2, mayReduce);
+			solMHashTableR = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2, mayReduce);
 		}
 		else {
 			log.debug( "Using generic hash table for join variables {}.", certainJoinVars );
-			solMHashTableL = new SolutionMappingsHashTable(certainJoinVars);
-			solMHashTableR = new SolutionMappingsHashTable(certainJoinVars);
+			solMHashTableL = new SolutionMappingsHashTable(certainJoinVars, mayReduce);
+			solMHashTableR = new SolutionMappingsHashTable(certainJoinVars, mayReduce);
 		}
 
 		// Check whether there are other variables that may be relevant for

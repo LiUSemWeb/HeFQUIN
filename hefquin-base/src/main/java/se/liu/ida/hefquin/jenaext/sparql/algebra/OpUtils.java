@@ -1,6 +1,7 @@
 package se.liu.ida.hefquin.jenaext.sparql.algebra;
 
 import java.util.HashSet;
+
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
@@ -365,4 +366,5 @@ public class OpUtils
 
 		return node.isConcrete() ? 1 : 0;
 	}
+
 }

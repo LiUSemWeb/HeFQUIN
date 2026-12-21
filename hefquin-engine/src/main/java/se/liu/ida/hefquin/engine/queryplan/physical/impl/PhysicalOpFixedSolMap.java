@@ -57,6 +57,11 @@ public class PhysicalOpFixedSolMap implements NullaryPhysicalOpForLogicalOp
 	}
 
 	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
+		return DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
+	}
+
+	@Override
 	public boolean equals( final Object o ) {
 		if ( o == this ) return true;
 

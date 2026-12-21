@@ -16,7 +16,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     @Test
     public void basic() {
         // test method: isEmpty(), contains(), add(), size(), clear()
-        final SolutionMappingsIndex solMHashTable = createHashTableBasedOneVar();
+        final SolutionMappingsIndex solMHashTable = createHashTableBasedOneVar(false);
 
         assertFalse(solMHashTable.isEmpty());
         assertEquals( 3, solMHashTable.size() );
@@ -32,7 +32,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     @Test
     public void getAllSolMaps() {
         // test getAllSolutionMappings()
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().getAllSolutionMappings().iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).getAllSolutionMappings().iterator();
 
         assertTrue( it.hasNext() );
         final Binding b1 = it.next().asJenaBinding();
@@ -52,7 +52,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     @Test
     public void findSolutionMappings1() {
         // findSolutionMappings(var2, y2): return one matching solution mapping (hash table is built based on var2)
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().findSolutionMappings(var2, y2).iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).findSolutionMappings(var2, y2).iterator();
 
         assertHasNext( it, "http://example.org/y2", var2, "http://example.org/z3", var3 );
 
@@ -62,7 +62,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     @Test
     public void findSolutionMappings2() {
         //findSolutionMappings(var3, z3): return one matching solution mapping (hash table is not built based on var3)
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().findSolutionMappings(var3, z3).iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).findSolutionMappings(var3, z3).iterator();
 
         assertHasNext( it, "http://example.org/y2", var2, "http://example.org/z3", var3 );
 
@@ -72,7 +72,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     @Test
     public void findSolutionMappings3() {
         // findSolutionMappings(var3, z3, var2, y2): matching one solution mapping
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().findSolutionMappings(var3, z3, var2, y2).iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).findSolutionMappings(var3, z3, var2, y2).iterator();
 
         assertHasNext( it, "http://example.org/y2", var2, "http://example.org/z3", var3 );
 
@@ -82,7 +82,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     @Test
     public void findSolutionMappings4() {
         // findSolutionMappings(var2, y2, var3, z1): no matching solution mappings
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().findSolutionMappings(var2, y2, var3, z1).iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).findSolutionMappings(var2, y2, var3, z1).iterator();
 
         assertFalse( it.hasNext() );
     }
@@ -90,7 +90,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     @Test
     public void findSolutionMappings5() {
         // findSolutionMappings(var1, x1, var2, y2, var3, z3)
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().findSolutionMappings(var1, x1, var2, y2, var3, z3).iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).findSolutionMappings(var1, x1, var2, y2, var3, z3).iterator();
 
         assertHasNext( it, "http://example.org/y2", var2, "http://example.org/z3", var3 );
 
@@ -101,7 +101,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     public void getJoinPartners1() {
         // getJoinPartners(): one join variable with two join partners
         final SolutionMapping sm = SolutionMappingUtils.createSolutionMapping(var1, x1, var2, y1);
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().getJoinPartners(sm).iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).getJoinPartners(sm).iterator();
 
         final Set<Binding> result = new HashSet<>();
         //final Iterator<SolutionMapping> it1 = matchSolMap1.iterator();
@@ -129,7 +129,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     public void getJoinPartners2() {
         // getJoinPartners(): one join variable. Return two solution mappings without post matching
         final SolutionMapping sm = SolutionMappingUtils.createSolutionMapping(var2, y1, var3, z2);
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().getJoinPartners(sm).iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).getJoinPartners(sm).iterator();
 
         final Set<Binding> result = new HashSet<>();
         assertTrue( it.hasNext() );
@@ -157,7 +157,7 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     public void getJoinPartners3() {
         // getJoinPartners(): do not contain the join variable. Return all solution mappings if no postingMatching is applied.
         final SolutionMapping sm = SolutionMappingUtils.createSolutionMapping(var3, z3);
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().getJoinPartners(sm).iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).getJoinPartners(sm).iterator();
 
         assertTrue( it.hasNext() );
         final Binding b1 = it.next().asJenaBinding();
@@ -178,8 +178,30 @@ public class SolutionMappingsHashTableBasedOnOneVarTest extends TestsForSolution
     public void getJoinPartners4() {
         // getJoinPartners(): one join variable but without join partner
         final SolutionMapping sm = SolutionMappingUtils.createSolutionMapping(var1, x2, var2, y3);
-        final Iterator<SolutionMapping> it = createHashTableBasedOneVar().getJoinPartners(sm).iterator();
+        final Iterator<SolutionMapping> it = createHashTableBasedOneVar(false).getJoinPartners(sm).iterator();
 
         assertFalse( it.hasNext() );
+    }
+
+    @Test
+    public void addDuplicatesIntoBagIndex() {
+        final SolutionMappingsIndex idx = createHashTableBasedOneVar(false);
+
+        idx.add( SolutionMappingUtils.createSolutionMapping(var2, y2, var3, z3) ); // duplicate!
+        idx.add( SolutionMappingUtils.createSolutionMapping(var2, y2) );  // no duplicate
+        idx.add( SolutionMappingUtils.createSolutionMapping(var2, y2) );  // now a duplicate!
+
+        assertEquals( 6, idx.size() );
+    }
+
+    @Test
+    public void addDuplicatesIntoSetIndex() {
+        final SolutionMappingsIndex idx = createHashTableBasedOneVar(true); // dropDuplicates!
+
+        idx.add( SolutionMappingUtils.createSolutionMapping(var2, y2, var3, z3) ); // duplicate!
+        idx.add( SolutionMappingUtils.createSolutionMapping(var2, y2) );  // no duplicate
+        idx.add( SolutionMappingUtils.createSolutionMapping(var2, y2) );  // now a duplicate!
+
+        assertEquals( 4, idx.size() );
     }
 }

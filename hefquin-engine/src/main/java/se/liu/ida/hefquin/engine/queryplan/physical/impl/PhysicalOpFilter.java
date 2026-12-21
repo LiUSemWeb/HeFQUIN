@@ -46,6 +46,11 @@ public class PhysicalOpFilter implements UnaryPhysicalOpForLogicalOp
 	}
 
 	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
+		return DuplicateRelatedBehavior.NEUTRAL;
+	}
+
+	@Override
 	public boolean equals( final Object o ) {
 		if ( o == this ) return true;
 

@@ -8,10 +8,13 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
+import org.apache.jena.query.Query;
 import org.apache.jena.sparql.algebra.Op;
+import org.apache.jena.sparql.algebra.OpAsQuery;
 import org.apache.jena.sparql.algebra.op.*;
 import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.engine.Rename;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,9 +23,11 @@ import se.liu.ida.hefquin.base.data.SolutionMapping;
 import se.liu.ida.hefquin.base.data.impl.SolutionMappingImpl;
 import se.liu.ida.hefquin.base.query.BGP;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
+import se.liu.ida.hefquin.base.query.SPARQLQuery;
 import se.liu.ida.hefquin.base.query.TriplePattern;
 import se.liu.ida.hefquin.base.query.impl.BGPImpl;
 import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl2;
+import se.liu.ida.hefquin.base.query.impl.SPARQLQueryImpl;
 import se.liu.ida.hefquin.base.query.impl.TriplePatternImpl;
 import se.liu.ida.hefquin.base.utils.Pair;
 import se.liu.ida.hefquin.engine.queryplan.logical.LogicalOperator;
@@ -62,7 +67,12 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 			throws SourcePlanningException
 	{
 		log.debug( "Starting source selection with root operator = {}", jenaOp );
-		final LogicalPlan sa = createPlan(jenaOp, false, ctx);
+
+		// Remove the variable renaming done by Jena's `TransformScopeRename`
+		final Op jenaOp2 = Rename.reverseVarRename(jenaOp, true);
+
+		final LogicalPlan sa = createPlan(jenaOp2, false, ctx);
+
 		log.debug( "Finished source selection. Plan root = {}", sa.getRootOperator() );
 
 		final SourcePlanningStats myStats = new SourcePlanningStatsImpl();
@@ -115,6 +125,9 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		}
 		else if ( jenaOp instanceof OpProject opProject ) {
 			return createPlanForProject(opProject, mayReduce, ctx);
+		}
+		else if ( jenaOp instanceof OpOrder opOrderBy ) {
+			return createPlanForOrderBy(opOrderBy, mayReduce, ctx);
 		}
 		else {
 			throw new IllegalArgumentException( "unsupported type of query pattern: " + jenaOp.getClass().getName() );
@@ -428,15 +441,29 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 		return new LogicalPlanWithUnaryRootImpl(rootOp, null, subPlan);
 	}
 
+	protected LogicalPlan createPlanForOrderBy( final OpOrder jenaOp,
+	                                            final boolean mayReduce,
+	                                            final QueryProcContext ctx ) {
+		log.debug( "Applying ORDER BY over conditions {}", jenaOp.getConditions() );
+		final LogicalPlan subPlan = createPlan( jenaOp.getSubOp(), mayReduce, ctx );
+		final LogicalOpOrderBy rootOp = new LogicalOpOrderBy( jenaOp.getConditions(), mayReduce );
+		return new LogicalPlanWithUnaryRootImpl(rootOp, null, subPlan);
+	}
+
 	protected LogicalPlan createPlan( final Op jenaOp, final boolean mayReduce, final FederationMember fm ) {
 		log.debug(
 			"Creating plan for federation member {} using op {}",
 			fm.getClass().getSimpleName(),
 			jenaOp.getClass().getSimpleName() );
+
 		// If the federation member has a SPARQL endpoint interface, then
 		// we can simply wrap the whole query pattern in a single request.
 		if ( fm instanceof SPARQLEndpoint ep ) {
-			final SPARQLRequest req = new SPARQLRequestImpl( new GenericSPARQLGraphPatternImpl2(jenaOp), null, null, mayReduce );
+			final Query jenaQuery = OpAsQuery.asQuery(jenaOp);
+			if ( mayReduce ) jenaQuery.setDistinct(true);
+
+			final SPARQLQuery q = new SPARQLQueryImpl(jenaQuery);
+			final SPARQLRequest req = new SPARQLRequestImpl(q);
 			final LogicalOpRequest<SPARQLRequest,SPARQLEndpoint> op = new LogicalOpRequest<>(ep, mayReduce, req);
 			return new LogicalPlanWithNullaryRootImpl(op, null);
 		}

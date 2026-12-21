@@ -18,6 +18,17 @@ import java.util.*;
  * are meant to be used for cases in which adding and probing into the index
  * may not happen concurrently.
  *
+ * When creating this index, it is possible to choose between two options
+ * for handling duplicates when solution mappings are added to the index:
+ * One options is to add any given solution mapping, no matter whether
+ * that solution mapping is a duplicate of an earlier-added solution
+ * mapping or not. The other option is to ignore duplicates; i.e., for
+ * any given solution mapping, add this solution mapping to the index
+ * only if it is not a duplicate of an earlier-added solution mapping.
+ * Hence, by using the first option, the index can cover a multiset of
+ * solution mappings, whereas the second option can be used to enforce
+ * set semantics.
+ *
  * As mentioned above, this implementation assumes that adding and probing
  * into the index may not happen concurrently. Based on this assumption,
  * for every method that returns an {@link Iterable} of solution mappings,
@@ -44,14 +55,29 @@ public class SolutionMappingsHashTableBasedOnTwoVars extends SolutionMappingsInd
     protected final Map<Node, Map<Node, List<SolutionMapping>>> map = new HashMap<>();
     protected final Var joinVar1;
     protected final Var joinVar2;
+    protected final boolean dropDuplicates;
 
-    public SolutionMappingsHashTableBasedOnTwoVars( final Var joinVar1, final Var joinVar2 ) {
+    /**
+     * @param joinVar1 - the first of the two variables on which this index is built
+     * @param joinVar2 - the second of the two variables on which this index is built
+     * @param dropDuplicates - if {@code true}, then {@link #add(SolutionMapping)}
+     *                         does not insert the given solution mapping into the
+     *                         index if the index already contains an identical
+     *                         solution mapping; if {@code false}, then the given
+     *                         solution mapping is inserted no matter whether it
+     *                         is a duplicate of an already inserted solution
+     *                         mapping or not
+     */
+    public SolutionMappingsHashTableBasedOnTwoVars( final Var joinVar1,
+                                                    final Var joinVar2,
+                                                    final boolean dropDuplicates ) {
         assert joinVar1 != null;
         assert joinVar2 != null;
         assert ! joinVar1.equals(joinVar2);
 
         this.joinVar1 = joinVar1;
         this.joinVar2 = joinVar2;
+        this.dropDuplicates = dropDuplicates;
     }
 
     @Override
@@ -118,6 +144,12 @@ public class SolutionMappingsHashTableBasedOnTwoVars extends SolutionMappingsInd
             if ( solMapList == null ){
                 solMapList = new ArrayList<>();
                 mapIn.put(n2, solMapList);
+            }
+            else if ( dropDuplicates && solMapList.contains(e) ) {
+                // Ignore the given solution mapping if it is a duplicate
+                // of an earlier-added solution mapping and we are in the
+                // drop-duplicates mode.
+                return false;
             }
         }
         solMapList.add(e);

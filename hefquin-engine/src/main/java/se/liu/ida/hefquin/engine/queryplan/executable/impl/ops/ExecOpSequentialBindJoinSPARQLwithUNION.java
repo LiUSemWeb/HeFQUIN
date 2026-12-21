@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
 import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl1;
+import se.liu.ida.hefquin.base.query.utils.ExpectedVariablesUtils;
 import se.liu.ida.hefquin.base.query.utils.QueryPatternUtils;
 import se.liu.ida.hefquin.engine.queryplan.executable.ExecOpExecutionException;
 import se.liu.ida.hefquin.engine.queryplan.executable.NullaryExecutableOp;
@@ -40,6 +41,7 @@ public class ExecOpSequentialBindJoinSPARQLwithUNION
 {
 	private static final Logger log = LoggerFactory.getLogger( ExecOpSequentialBindJoinSPARQLwithUNION.class );
 	protected final Element pattern;
+	protected final Set<Var> allVarsInQuery;
 
 	/**
 	 * @param query - the graph pattern to be evaluated (in a bind-join
@@ -87,12 +89,14 @@ public class ExecOpSequentialBindJoinSPARQLwithUNION
 			pattern.getClass().getSimpleName(),
 			batchSize,
 			useOuterJoinSemantics );
+
+		allVarsInQuery = ExpectedVariablesUtils.unionOfAllVariables(varsInQuery);
 	}
 
 	@Override
 	protected NullaryExecutableOp createExecutableReqOp( final Set<Binding> solMaps ) {
 		log.debug( "Creating SPARQL request with {} bindings for endpoint {}", solMaps.size(), fm );
-		final SPARQLRequest request = createRequest(solMaps, pattern, varsInQuery, mayReduce);
+		final SPARQLRequest request = createRequest(solMaps, pattern, allVarsInQuery, mayReduce);
 		return new ExecOpRequestSPARQL<>(request, fm, this.mayReduce, false, null);
 	}
 

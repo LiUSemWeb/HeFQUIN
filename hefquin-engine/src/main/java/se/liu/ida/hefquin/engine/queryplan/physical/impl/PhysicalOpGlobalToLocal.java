@@ -49,6 +49,11 @@ public class PhysicalOpGlobalToLocal implements UnaryPhysicalOpForLogicalOp
 	}
 
 	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables ... inputVars ) {
+		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+	}
+
+	@Override
 	public boolean equals( final Object o ) {
 		if ( o == this ) return true;
 

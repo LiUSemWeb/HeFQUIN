@@ -2,6 +2,7 @@ package se.liu.ida.hefquin.jenaext.graph;
 
 import java.util.Set;
 
+import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.util.VarUtils;
@@ -46,6 +47,39 @@ public class TripleUtils
 	 */
 	public static Set<Var> getVariablesInPattern( final Triple tp ) {
 		return VarUtils.getVars(tp);
+	}
+
+
+	/**
+	 * Returns {@code true} if the given node is a blank node or a triple
+	 * (or triple pattern) that recursively contains a blank node.
+	 */
+	public static boolean containsBlankNodes( final Node node ) {
+		if ( node.isBlank() )
+			return true;
+
+		return node.isTripleTerm() && containsBlankNodes(node.getTriple());
+	}
+
+	/**
+	 * Returns {@code true} if the given triple (or triple pattern) contains a blank node,
+	 * considering also nested triples / triple patterns (as are possible as of SPARQL 1.2).
+	 */
+	public static boolean containsBlankNodes( final Triple triple ) {
+		final Node s = triple.getSubject();
+		final Node p = triple.getPredicate();
+		final Node o = triple.getObject();
+
+		if ( s.isBlank() || p.isBlank() || o.isBlank() )
+			return true;
+
+		if ( s.isTripleTerm() && containsBlankNodes(s.getTriple()) )
+			return true;
+
+		if ( o.isTripleTerm() && containsBlankNodes(o.getTriple()) )
+			return true;
+
+		return false;
 	}
 
 }

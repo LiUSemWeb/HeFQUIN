@@ -246,7 +246,7 @@ public abstract class BaseForExecOpParallelBindJoin<
 		this.useOuterJoinSemantics = useOuterJoinSemantics;
 		this.batchSize = batchSize;
 
-		this.allJoinVarsAreCertain = BaseForExecOpSequentialBindJoin.areAllJoinVarsAreCertain(varsInQuery, inputVars);
+		this.allJoinVarsAreCertain = areAllJoinVarsAreCertain(varsInQuery, inputVars);
 
 		log.info( "Initialized ParallelBindJoin operator for endpoint {} with batchSize={}, outerJoinSemantics={}, joinVars={}, allJoinVarsCertain={}",
 		          fm,
@@ -254,6 +254,28 @@ public abstract class BaseForExecOpParallelBindJoin<
 		          useOuterJoinSemantics,
 		          varsInQuery,
 		          allJoinVarsAreCertain );
+	}
+
+	/**
+	 * Returns <code>true</code> if the given set of variables does not overlap
+	 * with the possible-variables set of the given {@link ExpectedVariables}.
+	 */
+	public static boolean areAllJoinVarsAreCertain( final Set<Var> varsInQuery,
+	                                                final ExpectedVariables inputVars ) {
+		// The join variables are all certain variables if there is
+		// no overlap between the input variables that are possible
+		// variables sand the variables in the given query.
+		final Iterator<Var> it = inputVars.getPossibleVariables().iterator();
+		while ( it.hasNext() ) {
+			final Var possibleVar = it.next();
+			if ( varsInQuery.contains(possibleVar) )
+				// Found a variable that is both a possible input
+				// variable and in the given query. Hence, this
+				// would be a join variable that is not certain.
+				return false;
+		}
+
+		return true;
 	}
 
 	@Override
@@ -709,21 +731,21 @@ public abstract class BaseForExecOpParallelBindJoin<
 		certainJoinVars.removeAll(inputVars.getPossibleVariables());
 
 		if ( certainJoinVars.isEmpty() ) {
-			fullResult = new SolutionMappingsIndexNoJoinVars();
+			fullResult = new SolutionMappingsIndexNoJoinVars(mayReduce);
 		}
 		else if ( certainJoinVars.size() == 1 ) {
 			final Var joinVar = certainJoinVars.iterator().next();
-			fullResult = new SolutionMappingsHashTableBasedOnOneVar(joinVar);
+			fullResult = new SolutionMappingsHashTableBasedOnOneVar(joinVar, mayReduce);
 		}
 		else if ( certainJoinVars.size() == 2 ) {
 			final Iterator<Var> liVar = certainJoinVars.iterator();
 			final Var joinVar1 = liVar.next();
 			final Var joinVar2 = liVar.next();
 
-			fullResult = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2);
+			fullResult = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2, mayReduce);
 		}
 		else {
-			fullResult = new SolutionMappingsHashTable(certainJoinVars);
+			fullResult = new SolutionMappingsHashTable(certainJoinVars, mayReduce);
 		}
 
 		for ( final SolutionMapping sm : mySink.getCollectedSolutionMappings() )

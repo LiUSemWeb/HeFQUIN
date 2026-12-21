@@ -13,6 +13,7 @@ import se.liu.ida.hefquin.engine.queryplan.logical.impl.LogicalOpRequest;
 import se.liu.ida.hefquin.engine.queryplan.physical.NullaryPhysicalOpForLogicalOp;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalOpFactory;
 import se.liu.ida.hefquin.engine.queryplan.physical.PhysicalPlanVisitor;
+import se.liu.ida.hefquin.engine.queryplan.utils.PhysicalOpUtils;
 import se.liu.ida.hefquin.federation.FederationMember;
 import se.liu.ida.hefquin.federation.access.BindingsRestrictedTriplePatternRequest;
 import se.liu.ida.hefquin.federation.access.DataRetrievalRequest;
@@ -22,6 +23,7 @@ import se.liu.ida.hefquin.federation.members.BRTPFServer;
 import se.liu.ida.hefquin.federation.members.SPARQLEndpoint;
 import se.liu.ida.hefquin.federation.members.TPFServer;
 import se.liu.ida.hefquin.federation.members.WrappedRESTEndpoint;
+import se.liu.ida.hefquin.jenaext.graph.TripleUtils;
 
 /**
  * A physical operator that performs a request at a federation member
@@ -84,6 +86,36 @@ public class PhysicalOpRequest<ReqType extends DataRetrievalRequest,
 	@Override
 	public void visit( final PhysicalPlanVisitor visitor ) {
 		visitor.visit(this);
+	}
+
+	@Override
+	public DuplicateRelatedBehavior getDuplicateRelatedBehavior( final ExpectedVariables... inputVars ) {
+		final MemberType fm = lop.getFederationMember();
+		final ReqType req = lop.getRequest();
+
+		if ( fm instanceof TPFServer ) {
+			if ( req instanceof TriplePatternRequest triplePatternReq )
+				return TripleUtils.containsBlankNodes(triplePatternReq.getQueryPattern().asJenaTriple()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
+		}
+		else if ( fm instanceof BRTPFServer ) {
+			if ( req instanceof TriplePatternRequest triplePatternReq )
+				return TripleUtils.containsBlankNodes(triplePatternReq.getQueryPattern().asJenaTriple()) ? DuplicateRelatedBehavior.DUPLICATES_POSSIBLE : DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
+			if ( req instanceof BindingsRestrictedTriplePatternRequest )
+				return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
+		}
+		else if ( fm instanceof SPARQLEndpoint ) {
+			if ( req instanceof SPARQLRequest sparqlReq ) {
+				return PhysicalOpUtils.getSPARQLRequestDuplicateRelatedBehavior(sparqlReq);
+			}
+		}
+		else if ( fm instanceof WrappedRESTEndpoint
+		       && req instanceof SPARQLRequest sparqlReq
+		       && sparqlReq.getProjectionVars() == null
+		       && PhysicalOpUtils.isDuplicateFreePattern(sparqlReq.getQueryPattern()) ) {
+			return DuplicateRelatedBehavior.REMOVAL_GUARANTEED;
+		}
+
+		return DuplicateRelatedBehavior.DUPLICATES_POSSIBLE;
 	}
 
 	@Override

@@ -7,8 +7,16 @@ import org.apache.jena.graph.NodeFactory;
 import se.liu.ida.hefquin.mappings.algebra.MappingRelation;
 
 /**
- * Given an arbitrary number string literals, returns a string literal
- * whose lexical form is the concatenation of the given strings.
+ * Given an arbitrary number literals, returns a string literal whose
+ * lexical form is the concatenation of the lexical forms of the given
+ * literals.
+ * <p>
+ * In contrast to the concat function defined in the original paper [1],
+ * this implementation ignores the datatype of the given literals.
+ * <p>
+ * [1] Sitt Min Oo and Olaf Hartig: "An Algebraic Foundation for Knowledge
+ * Graph Construction." In Proceedings of the 22nd Extended Semantic Web
+ * Conference (ESWC), 2025.
  */
 public class ExtnFct_Concat implements ExtensionFunction
 {
@@ -36,8 +44,7 @@ public class ExtnFct_Concat implements ExtensionFunction
 		// General case: Iterate over the arguments and concatenate the strings.
 		String result = "";
 		for ( int i = 0; i < args.length; i++ ) {
-			if (    ! args[i].isLiteral()
-			     || ! args[i].getLiteralDatatype().equals(XSDDatatype.XSDstring) )
+			if ( ! args[i].isLiteral() )
 				return MappingRelation.errorNode;
 
 			result += args[i].getLiteralLexicalForm();
