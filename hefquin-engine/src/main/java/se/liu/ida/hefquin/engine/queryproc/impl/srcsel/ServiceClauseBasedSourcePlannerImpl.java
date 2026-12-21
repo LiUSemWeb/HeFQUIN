@@ -346,7 +346,7 @@ public class ServiceClauseBasedSourcePlannerImpl extends SourcePlannerBase
 			final FederationMember fm = FederationMemberUtils.getFederationMember(n.getURI(), ctx.getFederationCatalog(), ctx.getFederationAccessMgr(), ctx.ignoreRetrievalCache());
 
 			if ( fm == null )
-				throw new IllegalArgumentException( "Invalid SERVICE clause: no federation member or SPARQL endpoint found for URI <" + jenaOp.getService().getURI() + ">" );
+				throw new IllegalArgumentException( "Unknown service URI in the query:  " + jenaOp.getService().getURI() + " (there is no federation member with this URI in the federation catalog and HeFQUIN could not detect a SPARQL endpoint at that URI)" );
 
 			return createPlan( jenaOp.getSubOp(), mayReduce, fm );
 		}

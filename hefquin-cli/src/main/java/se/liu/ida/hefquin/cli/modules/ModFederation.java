@@ -26,8 +26,8 @@ public class ModFederation extends ModBase
 	@Override
 	public void processArgs( final CmdArgModule cmdLine ) {
 		if ( cmdLine.contains(fedDescrDecl) ) {
-			cat = new ArrayList<>();
 			final List<String> filenames = cmdLine.getValues(fedDescrDecl);
+			cat = new ArrayList<>();
 
 			for ( final String filename : filenames ) {
 				try {
