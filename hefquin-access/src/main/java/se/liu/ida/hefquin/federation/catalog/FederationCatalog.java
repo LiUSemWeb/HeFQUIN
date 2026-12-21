@@ -18,9 +18,8 @@ public interface FederationCatalog
 	FederationMember getFederationMemberByURI( String serviceURI );
 
 	/**
-	 * Adds the given federation member to this catalog, identified by the URI stored in the federation member itself.
-	 * The member is also added to the set of all federation members maintained by this catalog.
-	 * @throws IllegalArgumentException if a federation member with the given URI already exists in this catalog.
+	 * Adds the given federation member to this catalog, using the service URI of the federation member itself.
+	 * @throws IllegalArgumentException if a federation member with the service URI already exists in this catalog.
 	 */
 	void addFederationMember( FederationMember fm ) throws IllegalArgumentException;
 }
