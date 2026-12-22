@@ -7,7 +7,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [unreleased]
 
 ### Added
-- Support for joins in the RML processor ([#785](https://github.com/LiUSemWeb/HeFQUIN/pull/785), [#810](https://github.com/LiUSemWeb/HeFQUIN/pull/810)).
+- Support for joins in the RML processor ([#785](https://github.com/LiUSemWeb/HeFQUIN/pull/785), [#810](https://github.com/LiUSemWeb/HeFQUIN/pull/810), [#816](https://github.com/LiUSemWeb/HeFQUIN/pull/816)).
 - Example RML mapping and corresponding JSON source file added to the examples directory ([#810](https://github.com/LiUSemWeb/HeFQUIN/pull/810)).
 - New physical plan rewriting rule that removes unnecessary deduplication operators ([#779](https://github.com/LiUSemWeb/HeFQUIN/pull/779)).
 ### Changed
