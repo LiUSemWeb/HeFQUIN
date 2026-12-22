@@ -1,0 +1,30 @@
+{
+  "persons": [
+    {
+      "id": 1,
+      "name": "alice"
+    },
+    {
+      "id": 2,
+      "name": "bob"
+    },
+    {
+      "id": 3,
+      "name": "charlie"
+    },
+  ],
+  "follows": [
+    {
+      "follower": 1,
+      "followee": 2
+    },
+    {
+      "follower": 1,
+      "followee": 3
+    },
+    {
+      "follower": 2,
+      "followee": 3
+    },
+  ]
+}

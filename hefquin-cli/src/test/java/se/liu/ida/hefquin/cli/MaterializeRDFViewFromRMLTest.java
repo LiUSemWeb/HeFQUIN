@@ -14,7 +14,7 @@ import org.junit.Test;
 public class MaterializeRDFViewFromRMLTest
 {
 	private static final String mappingFile = "src/test/resources/ExampleMappingTest.ttl";
-	private static final String mappingWithJoinFile = "../examples/ExampleRMLMapping.ttl";
+	private static final String mappingWithJoinFile = "src/test/resources/ExampleRMLMapping.ttl";
 
 	@Test
 	public void runWithValidArgs() {
