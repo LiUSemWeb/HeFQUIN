@@ -86,6 +86,14 @@ import se.liu.ida.hefquin.federation.FederationMember;
  * anymore to issue further bind-join requests). This capability relies on the
  * {@link #createExecutableReqOpForAll()} method that needs to be provided by
  * each concrete implementation that extends this base class.
+ * 
+ * Another feature of this implementation is that it can remember join 
+ * bindings that did not have any join partners in previously completed 
+ * requests. If such a join binding occurs again in a subsequent batch, 
+ * the algorithm skips it when creating the corresponding request, avoiding 
+ * another remote lookup for the same binding. This feature is enabled only 
+ * if all join variables are certain. The remembered join bindings are 
+ * maintained locally for each instance of this operator.
  */
 public abstract class BaseForExecOpSequentialBindJoin<
                                        QueryType extends Query,
@@ -158,6 +166,16 @@ public abstract class BaseForExecOpSequentialBindJoin<
 	 * of this operator.
 	 */
 	protected SolutionMappingsIndex fullResult = null;
+
+	/* Join variable bindings with no join partners in previously complete bind-join requests */
+	protected final Set<Binding> knownNonMatchingBindings = new HashSet<>();
+
+	/** Number of incoming solution mappings skipped because their restricted bindings are present 
+	 * in the negative cache.
+	*/
+	private long numberOfNegativeCacheHits = 0L;
+
+
 
 	// statistics
 	private long numberOfOutputMappingsProduced = 0L;
@@ -340,6 +358,19 @@ public abstract class BaseForExecOpSequentialBindJoin<
 	                                      final QueryProcContextExt ctx )
 			 throws ExecOpExecutionException
 	{
+		// Check whether the join binding is already known to have no join partners based
+		// on previously completed requests.
+		if (allJoinVarsAreCertain && knownNonMatchingBindings.contains(inputSolMapRestricted)) {
+			numberOfNegativeCacheHits++;
+			// Under outer-join semantics, the unmatched input solution mapping still needs to be returned to the output.
+			if (useOuterJoinSemantics) {
+				numberOfOutputMappingsProduced++;
+				sink.send(inputSolMap);
+			}
+			// Skip this mapping without adding it to the current batch.
+			return;
+		}
+
 		// Add the given solution mapping to the batch of solution mappings
 		// considered by the next bind-join request.
 		currentBatch.add(inputSolMap);
@@ -416,6 +447,13 @@ public abstract class BaseForExecOpSequentialBindJoin<
 						"following message: " + e.getMessage();
 				throw new ExecOpExecutionException(msg, e, this);
 //			}
+		}
+
+		//Remember the join bindings that did not have any join partners.
+		if (allJoinVarsAreCertain) {
+			final Set<Binding> nonMatchingBindings = new HashSet<>(currentSolMapsForRequest);
+			nonMatchingBindings.removeAll(mySink.getMatchedJoinBindings());
+			knownNonMatchingBindings.addAll(nonMatchingBindings);
 		}
 
 		// Now we send the complete set of resulting joined solution mappings
@@ -530,6 +568,8 @@ public abstract class BaseForExecOpSequentialBindJoin<
 		numOfSolMapsRetrievedPerReqOp.clear();
 		statsOfFirstReqOp = null;
 		statsOfLastReqOp = null;
+		knownNonMatchingBindings.clear();
+		numberOfNegativeCacheHits = 0L;
 	}
 
 	@Override
@@ -551,7 +591,9 @@ public abstract class BaseForExecOpSequentialBindJoin<
 			s.put( "statsOfFirstReqOp",  statsOfFirstReqOp );
 			s.put( "statsOfLastReqOp",   statsOfLastReqOp );
 		}
-
+		s.put( "negativeCacheEnabled", Boolean.valueOf(allJoinVarsAreCertain) );
+		s.put( "numberOfNegativeCacheHits", Long.valueOf(numberOfNegativeCacheHits) );
+		s.put( "numberOfDistinctNonMatchingJoinBindings", Long.valueOf(knownNonMatchingBindings.size()) );
 		return s;
 	}
 
@@ -562,6 +604,7 @@ public abstract class BaseForExecOpSequentialBindJoin<
 	{
 		protected final SolutionMappingsIndex inputSolutionMappings;
 		protected final List<SolutionMapping> solMapsForOutput = new ArrayList<>();
+		protected final Set<Binding> matchedJoinBindings = new HashSet<>();
 		private boolean inputObtained = false;
 
 		public MyIntermediateResultElementSink( final SolutionMappingsIndex inputSolutionMappings ) {
@@ -577,6 +620,10 @@ public abstract class BaseForExecOpSequentialBindJoin<
 		protected void _send( final SolutionMapping smFromRequest ) {
 			for ( final SolutionMapping jp : inputSolutionMappings.getJoinPartners(smFromRequest) ) {
 				solMapsForOutput.add( SolutionMappingUtils.merge(jp,smFromRequest) );
+				//Remember the join bindings with at least one join partner.
+				if (allJoinVarsAreCertain){
+					matchedJoinBindings.add(SolutionMappingUtils.restrict(jp.asJenaBinding(), allJoinVars));
+				}
 			}
 		}
 
@@ -585,6 +632,8 @@ public abstract class BaseForExecOpSequentialBindJoin<
 		public final boolean hasObtainedInputAlready() { return inputObtained; }
 
 		public List<SolutionMapping> getSolMapsForOutput() { return solMapsForOutput; }
+
+		public Set<Binding> getMatchedJoinBindings() { return matchedJoinBindings; }
 
 	} // end of helper class MyIntermediateResultElementSink
 
@@ -602,6 +651,10 @@ public abstract class BaseForExecOpSequentialBindJoin<
 			for ( final SolutionMapping jp : inputSolutionMappings.getJoinPartners(smFromRequest) ) {
 				solMapsForOutput.add( SolutionMappingUtils.merge(jp,smFromRequest) );
 				inputSolutionMappingsWithJoinPartners.add(jp);
+				//Remember the join bindings with at least one join partner.
+				if (allJoinVarsAreCertain){
+					matchedJoinBindings.add(SolutionMappingUtils.restrict(jp.asJenaBinding(), allJoinVars));
+				}
 			}
 		}
 
