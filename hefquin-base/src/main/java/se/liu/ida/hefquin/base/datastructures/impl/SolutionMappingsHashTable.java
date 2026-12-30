@@ -146,6 +146,17 @@ public class SolutionMappingsHashTable extends SolutionMappingsIndexBase
 	}
 
 	@Override
+	protected boolean _remove( final SolutionMapping sm ) {
+		final List<Node> valKeys = getVarKeys(sm);
+		if ( valKeys == null ) return false;
+
+		final List<SolutionMapping> solMapList = map.get(valKeys);
+		if ( solMapList == null ) return false;
+
+		return solMapList.remove(sm);
+	}
+
+	@Override
 	public Iterable<SolutionMapping> getJoinPartners( final SolutionMapping sm ) {
 		if ( ! hasAllIndexVariables(sm) ) {
 			return getAllSolutionMappings();

@@ -76,6 +76,11 @@ public class SolutionMappingsIndexNoJoinVars extends SolutionMappingsIndexBase
 	}
 
 	@Override
+	protected boolean _remove( final SolutionMapping sm ) {
+		return indexedSolMaps.remove(sm);
+	}
+
+	@Override
 	public boolean contains( final Object obj ) {
 		throw new UnsupportedOperationException();
 	}

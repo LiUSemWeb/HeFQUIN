@@ -17,6 +17,7 @@ import org.apache.jena.sparql.syntax.ElementUnion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import se.liu.ida.hefquin.base.data.SolutionMapping;
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
 import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl1;
@@ -100,6 +101,15 @@ public class ExecOpSequentialBindJoinSPARQLwithUNION
 		return new ExecOpRequestSPARQL<>(request, fm, this.mayReduce, false, null);
 	}
 
+	public static SPARQLRequest createRequest( final Iterable<SolutionMapping> solMaps,
+	                                           final Element pattern,
+	                                           final ExpectedVariables expVarsInQuery,
+	                                           final boolean mayReduce ) {
+		final Set<Var> varsInQuery = ExpectedVariablesUtils.unionOfAllVariables(expVarsInQuery);
+		final Element elmt = _createUnion(solMaps, pattern, varsInQuery);
+		return new SPARQLRequestImpl( new GenericSPARQLGraphPatternImpl1(elmt), null, null, mayReduce );
+	}
+
 	public static SPARQLRequest createRequest( final Set<Binding> solMaps,
 	                                           final Element pattern,
 	                                           final Set<Var> varsInQuery,
@@ -108,6 +118,34 @@ public class ExecOpSequentialBindJoinSPARQLwithUNION
 		final Element elmt = createUnion(solMaps, pattern, varsInQuery);
 		log.debug( "Constructed SPARQL UNION request for {} bindings", solMaps.size() );
 		return new SPARQLRequestImpl( new GenericSPARQLGraphPatternImpl1(elmt), null, null, mayReduce );
+	}
+
+	public static Element _createUnion( final Iterable<SolutionMapping> solMaps,
+	                                   final Element pattern,
+	                                   final Set<Var> varsInQuery ) {
+		final Set<Expr> conjunctions = new HashSet<>();
+		for ( final SolutionMapping solmap : solMaps ) {
+			final Binding sm = solmap.asJenaBinding();
+
+			Expr conjunction = null;
+			for ( final Var v : varsInQuery ) {
+				if ( sm.contains(v) ) {
+					final NodeValue nv = NodeValue.makeNode( sm.get(v) );
+					final Expr expr = new E_Equals( new ExprVar(v), nv );
+
+					if ( conjunction == null )
+						conjunction = expr;
+					else
+						conjunction = new E_LogicalAnd(conjunction, expr);
+				}
+			}
+
+			assert conjunction != null;
+
+			conjunctions.add(conjunction);
+		}
+
+		return createUnion(conjunctions, pattern, varsInQuery);
 	}
 
 	public static Element createUnion( final Iterable<Binding> solMaps,
@@ -133,6 +171,12 @@ public class ExecOpSequentialBindJoinSPARQLwithUNION
 			conjunctions.add(conjunction);
 		}
 
+		return createUnion(conjunctions, pattern, varsInQuery);
+	}
+
+	public static Element createUnion( final Set<Expr> conjunctions,
+	                                   final Element pattern,
+	                                   final Set<Var> varsInQuery ) {
 		if ( conjunctions.size() == 1 ) {
 			final Expr conjunction = conjunctions.iterator().next();
 

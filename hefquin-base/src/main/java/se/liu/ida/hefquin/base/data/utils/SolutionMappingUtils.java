@@ -183,6 +183,19 @@ public class SolutionMappingUtils
 	}
 
 	/**
+	 * Returns <code>true</code> if the first solution mapping, m1, is
+	 * included in the second solution mapping, m2, where we say that
+	 * 'm1 is included in m2' if the variables in m1 are a proper subset
+	 * of the variables in m2 and the two solution mappings are compatible.
+	 * In other words, m1 and m2 are the same for the subset of variables
+	 * for which they both have bindings and, additionally, m2 has bindings
+	 * for additional variables.
+	 */
+	public static boolean includedIn( final SolutionMapping m1, final SolutionMapping m2 ) {
+		return includedIn( m1.asJenaBinding(), m2.asJenaBinding() );
+	}
+
+	/**
 	 * Returns <code>true</code> if the first solution mapping, b1, is
 	 * included in the second solution mapping, b2, where we say that
 	 * 'b1 is included in b2' if the variables in b1 are a proper subset
