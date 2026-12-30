@@ -18,6 +18,7 @@ import org.apache.jena.sparql.syntax.ElementGroup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import se.liu.ida.hefquin.base.data.SolutionMapping;
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
 import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl1;
@@ -108,19 +109,60 @@ public class ExecOpSequentialBindJoinSPARQLwithFILTER
 		return new ExecOpRequestSPARQL<>(request, fm, mayReduce, false, null);
 	}
 
+	public static SPARQLRequest createRequest( final Iterable<SolutionMapping> solMaps,
+	                                           final Element pattern,
+	                                           final boolean mayReduce ) {
+		final Expr expr = _createFilterExpression(solMaps);
+		return createRequest(expr, pattern, mayReduce);
+	}
+
 	public static SPARQLRequest createRequest( final Set<Binding> solMaps,
 	                                           final Element pattern,
 	                                           final boolean mayReduce ) {
-		log.debug( "Building FILTER expression for {} solution mappings", solMaps.size() );
 		final Expr expr = createFilterExpression(solMaps);
+		return createRequest(expr, pattern, mayReduce);
+	}
 
+	public static SPARQLRequest createRequest( final Expr expr,
+	                                           final Element pattern,
+	                                           final boolean mayReduce ) {
 		final ElementGroup group = new ElementGroup();
 		group.addElement( pattern );
 		group.addElement( new ElementFilter(expr) );
 
 		final SPARQLGraphPattern patternForReq = new GenericSPARQLGraphPatternImpl1(group);
-		log.debug( "Constructed SPARQL FILTER request for {} bindings", solMaps.size() );
 		return new SPARQLRequestImpl( patternForReq, null, null, mayReduce );
+	}
+
+	public static Expr _createFilterExpression( final Iterable<SolutionMapping> solMaps ) {
+		Expr disjunction = null;
+		for ( final SolutionMapping solmap : solMaps ) {
+			final Binding sm = solmap.asJenaBinding();
+			Expr conjunction = null;
+			final Iterator<Var> vars = sm.vars();
+			while ( vars.hasNext() ) {
+				final Var v = vars.next();
+				final Node n = sm.get(v);
+				final Expr expr = new E_Equals( new ExprVar(v),
+				                                new NodeValueNode(n) );
+
+				if ( conjunction == null )
+					conjunction = expr;
+				else
+					conjunction = new E_LogicalAnd(conjunction, expr);
+			}
+
+			assert conjunction != null;
+
+			if ( disjunction == null )
+				disjunction = conjunction;
+			else
+				disjunction = new E_LogicalOr(disjunction, conjunction);
+		}
+
+		assert disjunction != null;
+
+		return disjunction;
 	}
 
 	public static Expr createFilterExpression( final Iterable<Binding> solMaps ) {

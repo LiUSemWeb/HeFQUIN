@@ -163,6 +163,25 @@ public class SolutionMappingsHashTableBasedOnTwoVars extends SolutionMappingsInd
 		map.clear();
 	}
 
+	@Override
+	protected boolean _remove( final SolutionMapping sm ) {
+		final Binding solMapBinding = sm.asJenaBinding();
+
+		final Node n1 = solMapBinding.get(joinVar1);
+		if ( n1 == null ) return false;
+
+		final Node n2 = solMapBinding.get(joinVar2);
+		if ( n2 == null ) return false;
+
+		final Map<Node, List<SolutionMapping>> mapIn = map.get(n1);
+		if ( mapIn == null ) return false;
+
+		final List<SolutionMapping> solMapList = mapIn.get(n2);
+		if ( solMapList == null ) return false;
+
+		return solMapList.remove(sm);
+	}
+
 	/**
 	 * This method assumes that the only variables that the given solution
 	 * mapping has in common with the solution mappings in the index are the

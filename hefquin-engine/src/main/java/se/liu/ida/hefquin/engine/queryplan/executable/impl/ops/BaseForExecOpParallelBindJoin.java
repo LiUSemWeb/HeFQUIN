@@ -2,9 +2,11 @@ package se.liu.ida.hefquin.engine.queryplan.executable.impl.ops;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.Vector;
 import java.util.concurrent.CompletableFuture;
@@ -18,14 +20,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import se.liu.ida.hefquin.base.data.SolutionMapping;
+import se.liu.ida.hefquin.base.data.impl.SolutionMappingImpl;
 import se.liu.ida.hefquin.base.data.utils.SolutionMappingUtils;
 import se.liu.ida.hefquin.base.datastructures.SolutionMappingsIndex;
-import se.liu.ida.hefquin.base.datastructures.impl.SolutionMappingsHashTable;
-import se.liu.ida.hefquin.base.datastructures.impl.SolutionMappingsHashTableBasedOnOneVar;
-import se.liu.ida.hefquin.base.datastructures.impl.SolutionMappingsHashTableBasedOnTwoVars;
-import se.liu.ida.hefquin.base.datastructures.impl.SolutionMappingsIndexNoJoinVars;
+import se.liu.ida.hefquin.base.datastructures.SolutionMappingsIndexFactory;
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.base.query.Query;
+import se.liu.ida.hefquin.base.query.utils.ExpectedVariablesUtils;
 import se.liu.ida.hefquin.engine.queryplan.executable.ExecOpExecutionException;
 import se.liu.ida.hefquin.engine.queryplan.executable.ExecutableOperatorStats;
 import se.liu.ida.hefquin.engine.queryplan.executable.IntermediateResultElementSink;
@@ -44,27 +45,21 @@ import se.liu.ida.hefquin.federation.access.UnsupportedOperationDueToRetrievalEr
  * the bind-join requests without blocking, handling the processing of their
  * responses in parallel (in the threads that the federation access manager
  * uses to perform the requests).
- *
+ * <p>
  * The implementation is generic in the sense that it works with any form of
  * bind-join requests. Each concrete implementation that extends this base
- * class needs to implement the {@link #createRequest(Set)} method to create
- * the requests that are specific to that concrete implementation.
- *
+ * class needs to implement the {@link #createRequest(Iterable)} method to
+ * create the requests that are specific to that concrete implementation.
+ * <p>
  * The algorithm works as follows: For every sequence of solution mappings
- * from the input, the algorithm splits this sequence into batches where
- * each such batch will then be used for a separate bind-join request. Each
- * such batch is associated with a sub-multiset of the input solution mappings
- * that are covered by the batch, whereas the batch itself consists of versions
- * of these input solution mappings that are already restricted to the join
- * variables (and that contain no blank nodes, see below). Hence, while the
- * number of such already-restricted solution mappings per batch is fixed
- * (see the {@code batchSize} argument of the constructor), the size of the
- * sub-multiset of input solution mappings associated with each batch may be
- * greater than the batch size.
- * After splitting the current sequence of input solution mappings into
- * batches, the last batch may not be full, in which case it is kept and
- * will be populated further once the next sequence of input solution mappings
- * is passed to the operator. The full batches are used to create bind-join
+ * from the input, the algorithm populates an index (see {@link #solMapsForBatches})
+ * of versions of the input solution mappings that are restricted to the
+ * join variables and that will be used later to create the batches for
+ * bind-join requests. Each such restricted solution mapping in the index
+ * is associated with the input solution mapping(s) that it covers (see
+ * {@link RestrictedSolMapWithInputSolMaps}). Thereafter, the restricted
+ * solution mappings from the index are divided into batches of a fixed
+ * size (see {@link #batchSize}). These batches are used to create bind-join
  * requests, one per batch. The response to such a request is the subset of
  * the solutions for the query/pattern of this operator that are join partners
  * for at least one of the solutions that were used for creating the request.
@@ -76,7 +71,16 @@ import se.liu.ida.hefquin.federation.access.UnsupportedOperationDueToRetrievalEr
  * All these futures are collected such that the algorithm can wait for their
  * completion after the child operator has stopped producing input for this
  * operator.
- *
+ * <p>
+ * At the point when the restricted solution mappings from the index are
+ * divided into batches, some of the restricted solution mappings may be
+ * left over (i.e., they not make another complete batch); these are kept
+ * in the index until the next sequence of input solution mappings arrives
+ * or the operator is signaled that it can conclude its execution (because
+ * the child operator has stopped producing input for this operator), in
+ * which case all remaining restricted solution mappings are used to form
+ * a last batch that may not be full.
+ * <p>
  * This implementation is capable of separating out each input solution mapping
  * that assigns a blank node to any of the join variables. Then, such solution
  * mappings are not even considered when creating the requests because they
@@ -84,8 +88,17 @@ import se.liu.ida.hefquin.federation.access.UnsupportedOperationDueToRetrievalEr
  * member. Of course, in case the algorithm is used with outer-join semantics,
  * these solution mappings are still returned to the output (without joining
  * them with anything).
- *
- * Another feature of this implementation is that it switches into a
+ * <p>
+ * Another feature of this implementation is that, when restricting an input
+ * solution mapping, it checks whether the resulting restricted solution
+ * mapping is contained in an earlier-created restricted solution mapping
+ * or contained by an earlier-created restricted solution mapping. If this
+ * is the case (which may happen only for joins in which some of the join
+ * variables are only possible input variables, not certain ones), the
+ * restricted solution mappings are merged into the most general one.
+ * This can lead to fewer batches and, thus, fewer bind-join requests.
+ * <p>
+ * Yet another feature of this implementation is that it switches into a
  * full-retrieval mode as soon as there is an input solution mapping that
  * does not have a binding for any of the join variables (which may happen
  * only in cases in which none of the join variables is a certain variable).
@@ -109,15 +122,15 @@ public abstract class BaseForExecOpParallelBindJoin<
 {
 	private static final Logger log = LoggerFactory.getLogger( BaseForExecOpParallelBindJoin.class );
 
-	public final static int DEFAULT_BATCH_SIZE = 30;
-
 	protected final QueryType query;
 	protected final MemberType fm;
 
-	protected final Set<Var> varsInQuery;
-	protected final ExpectedVariables inputVars;
 	protected final boolean useOuterJoinSemantics;
 
+	protected final ExpectedVariables varsInQuery;
+	protected final ExpectedVariables inputVars;
+	protected final Set<Var> allJoinVars;
+	protected final Set<Var> certainJoinVars;
 	protected final boolean allJoinVarsAreCertain;
 
 	/**
@@ -127,53 +140,26 @@ public abstract class BaseForExecOpParallelBindJoin<
 	protected final int batchSize;
 
 	/**
-	 * This collection is used to collect up the input solution mappings (obtained
-	 * from the child operator in the execution plan) that are covered by the
-	 * currently-assembled batch of solution mappings, where that batch is
-	 * in {@link #currentBatch} and will be used for a bind-join request.
-	 *
-	 * Note that the solution mappings in this collection and the ones in
-	 * {@link #currentBatch} are not necessarily the same; the ones in
-	 * {@link #currentBatch} are versions of the ones in this collection,
-	 * restricted to join variables.
-	 *
-	 * If {@code mayReduce} is true, this collection is a set, such that duplicate
-	 * input solution mappings are ignored.
-	 *
-	 * Once {@link #currentBatch} is full (i.e., the number of solution
-	 * mappings in it is equal to {@link #batchSize}), this collection is appended
-	 * to {@link #solMapsCoveredPerBatch} and then set back to {@code null},
-	 * to be initialized to a new collection when another input solution mapping
-	 * arrives.
+	 * This index contains {@link SolutionMapping} objects of type
+	 * {@link RestrictedSolMapWithInputSolMaps}. These are versions
+	 * of the input solution mappings that are restricted to the join
+	 * variables. They are meant to be used for creating the batches
+	 * for the bind-join requests that are currently being prepared.
+	 * Within each such {@link RestrictedSolMapWithInputSolMaps} we
+	 * collect the input solution mappings for which the request
+	 * that contains this {@link RestrictedSolMapWithInputSolMaps}
+	 * will retrieve join partners (if there are any).
+	 * <p>
+	 * Instead of simply using a set, we use an index for collecting
+	 * these restricted solution mappings because that makes it more
+	 * efficient to find earlier-created restricted solution mappings
+	 * that are contained in the current one or contain the current
+	 * one, which may be the case if {@link #allJoinVarsAreCertain}
+	 * is {@code false} and, in this case, is used to merge such
+	 * restricted solution mappings, and this can lead to fewer
+	 * batches / bind-join requests.
 	 */
-	protected Collection<SolutionMapping> solMapsCoveredByCurrentBatch = null;
-
-	protected final List<Collection<SolutionMapping>> solMapsCoveredPerBatch = new ArrayList<>();
-
-	/**
-	 * This set is used to collect up the solution mappings for the currently-
-	 * assembled batch, which will then be used for a bind-join request. These
-	 * solution mappings will be created by restricting relevant input solution
-	 * mappings (obtained from the child operator in the execution plan) to the
-	 * join variables; i.e., projecting away the non-join variables, as the
-	 * bindings for non-join variables do not need to be shipped in the bind-
-	 * join requests.
-	 *
-	 * The corresponding input solution mappings from which the solution
-	 * mappings in this set have been created are collected in parallel in
-	 * {@link #solMapsCoveredByCurrentBatch}. It is possible that multiple
-	 * input solution mappings may result in the same restricted solution
-	 * mapping.
-	 *
-	 * Once the number of solution mappings in this set is equal to
-	 * {@link #batchSize} (i.e., the current batch is complete), the set
-	 * is appended to {@link #batches} and {@link #currentBatch} is set
-	 * back to {@code null}, to be initialized with a new set when another
-	 * input solution mapping arrives.
-	 */
-	protected Set<Binding> currentBatch = null;
-
-	protected final List<Set<Binding>> batches = new ArrayList<>();
+	protected final SolutionMappingsIndex solMapsForBatches;
 
 	/**
 	 * Used to collect the completable futures created for processing the
@@ -203,7 +189,8 @@ public abstract class BaseForExecOpParallelBindJoin<
 	 *          evaluated (in a bind-join manner) at the federation member
 	 *          given as 'fm'
 	 *
-	 * @param varsInQuery - the variables that occur in the 'query'
+	 * @param varsInQuery - the variables to be expected in solution
+	 *                      mappings produced for the 'query'
 	 *
 	 * @param fm - the federation member targeted by this operator
 	 *
@@ -224,7 +211,7 @@ public abstract class BaseForExecOpParallelBindJoin<
 	 */
 	public BaseForExecOpParallelBindJoin(
 			final QueryType query,
-			final Set<Var> varsInQuery,
+			final ExpectedVariables varsInQuery,
 			final MemberType fm,
 			final ExpectedVariables inputVars,
 			final boolean useOuterJoinSemantics,
@@ -246,7 +233,15 @@ public abstract class BaseForExecOpParallelBindJoin<
 		this.useOuterJoinSemantics = useOuterJoinSemantics;
 		this.batchSize = batchSize;
 
-		this.allJoinVarsAreCertain = areAllJoinVarsAreCertain(varsInQuery, inputVars);
+		// Determine the join variables.
+		allJoinVars = ExpectedVariablesUtils.intersectionOfAllVariables(varsInQuery, inputVars);
+		certainJoinVars = ExpectedVariablesUtils.intersectionOfCertainVariables(varsInQuery, inputVars);
+		allJoinVarsAreCertain = ( certainJoinVars.size() == allJoinVars.size() );
+
+		// Set up the 'solMapsForBatches' index.
+		solMapsForBatches = SolutionMappingsIndexFactory.create( certainJoinVars,
+		                                                         allJoinVarsAreCertain,
+		                                                         false ); 
 
 		log.info( "Initialized ParallelBindJoin operator for endpoint {} with batchSize={}, outerJoinSemantics={}, joinVars={}, allJoinVarsCertain={}",
 		          fm,
@@ -256,101 +251,152 @@ public abstract class BaseForExecOpParallelBindJoin<
 		          allJoinVarsAreCertain );
 	}
 
-	/**
-	 * Returns <code>true</code> if the given set of variables does not overlap
-	 * with the possible-variables set of the given {@link ExpectedVariables}.
-	 */
-	public static boolean areAllJoinVarsAreCertain( final Set<Var> varsInQuery,
-	                                                final ExpectedVariables inputVars ) {
-		// The join variables are all certain variables if there is
-		// no overlap between the input variables that are possible
-		// variables sand the variables in the given query.
-		final Iterator<Var> it = inputVars.getPossibleVariables().iterator();
-		while ( it.hasNext() ) {
-			final Var possibleVar = it.next();
-			if ( varsInQuery.contains(possibleVar) )
-				// Found a variable that is both a possible input
-				// variable and in the given query. Hence, this
-				// would be a join variable that is not certain.
-				return false;
-		}
-
-		return true;
-	}
-
 	@Override
 	protected void _processCollectedInput( final List<SolutionMapping> inputSolMaps,
 	                                       final IntermediateResultElementSink sink,
 	                                       final QueryProcContextExt ctx )
 			 throws ExecOpExecutionException
 	{
-		// Iterate over the given input solution mappings to split them into
-		// batches, and to already handle those input solution mappings that
-		// do not go into a batch (which would be the ones that have a blank
-		// node for one of the join variables and, thus, cannot have join
-		// partners). Additionally, if one of the input solution mappings
-		// does not contain any of the join variables (and, thus, can be
-		// join with every solution for the query of this operator), switch
+		// Iterate over the given input solution mappings to populate the
+		// 'solMapsForBatches' index such that this index contains versions
+		// of the input solution mappings that are restricted to the join
+		// variables and that will be used later to create the batches for
+		// bind-join requests. Each such restricted solution mapping in the
+		// index is associated with the input solution mapping(s) that it
+		// covers. The iteration also handles those input solution mappings
+		// that do not go into a batch (which would be the ones that have a
+		// blank node for one of the join variables and, thus, cannot have
+		// join partners). Additionally, if an input solution mapping does
+		// not contain any of the join variables (and, thus, can be joined
+		// with every solution for the query of this operator), we switch
 		// into full-retrieval mode.
 		for ( final SolutionMapping sm : inputSolMaps ) {
-			batchUp(sm, sink, ctx);
+			// Check whether we had to switch into full-retrieval mode (which
+			// may have happened either while processing one of the previous
+			// input solution mappings in this loop or already during an
+			// earlier call of this '_processCollectedInput' method).
+			if ( fullResult != null ) {
+				// If we had to switch into full-retrieval mode, then we
+				// can find the join partners for the current input solution
+				// mapping within the full result that we had to retrieve.
+				joinInFullRetrievalMode(sm, sink);
+			}
+			else {
+				// Otherwise, we integrate the current input solution into
+				// the batches for bind-join requests that we are building
+				// up.
+				processForBatching(sm, sink, ctx);
+			}
 		}
 
-		// If the resulting collection of *full* batches is not empty
-		// (i.e., we have at least one full batch), issue the bind-join
-		// requests for all these full batches and initiate the processing
-		// of their responses.
-		// Notice that we ignore the currently-populated batch (if any) at
-		// this point because that batch is not yet full; we will continue
-		// populating that batch at the next call of this function or, at
-		// the latest, within the '_concludeExecution' function.
-		if ( ! batches.isEmpty() ) {
-			initiateProcessingOfBatches(sink, ctx);
+		// If we had to switch into full-retrieval mode, we can stop here.
+		if ( fullResult != null ) return;
 
-			// After performing the requests (and handling their
-			// responses), we can forget about the full batches
-			// considered for the requests.
-			batches.clear();
-			solMapsCoveredPerBatch.clear();
+		// If we do not have enough (restricted) solution mappings to create
+		// at least one full batch for a bind-join request, we can stop for
+		// now; more input solution mappings may arrive later, in which case
+		// this method is called again. Otherwise, the '_concludeExecution'
+		// method will pick up the (restricted) solution mappings and create
+		// a final batch that may not be full.
+		final int numberOfAvailableSMsForBatches = solMapsForBatches.size();
+		if ( numberOfAvailableSMsForBatches < batchSize ) return;
+
+		// Set up counters and everything for the following loop which
+		// iterates over the (restricted) solution mappings to create
+		// batches and initiates the processing of these batches.
+		final Iterator<SolutionMapping> it = solMapsForBatches.getAllSolutionMappings().iterator();
+		SolutionMappingsIndex currentBatch = null;
+		int numberOfSMsUsedForCurrentBatch = 0; // reset to 0 after every batch
+		int numberOfRemainingSMsForBatches = numberOfAvailableSMsForBatches;
+
+		while ( numberOfRemainingSMsForBatches >= batchSize ) {
+			// If we are starting the next batch, create a new index for it.
+			if ( numberOfSMsUsedForCurrentBatch == 0 ) {
+				currentBatch = SolutionMappingsIndexFactory.create( certainJoinVars,
+				                                                    allJoinVarsAreCertain,
+				                                                    false );
+			}
+
+			// Add the next (restricted) solution mapping to the current batch.
+			currentBatch.add( it.next() );
+
+			// Adapt the counters.
+			numberOfSMsUsedForCurrentBatch++;
+			numberOfRemainingSMsForBatches--;
+
+			// If the current batch is complete now, issue the bind-join
+			// request for it and reset the counter to start the next batch
+			// in the next iteration step of this loop (if any).
+			if ( numberOfSMsUsedForCurrentBatch == batchSize ) {
+				initiateProcessingOfBatch(currentBatch, sink, ctx);
+				numberOfSMsUsedForCurrentBatch = 0;
+			}
+		}
+
+		// If we still have some (restricted) solution mappings over (which
+		// where not enough to make another complete batch), then we keep
+		// these for the next call of this method; if this method is not
+		// called again, then they will be handled by _concludeExecution.
+		if ( numberOfRemainingSMsForBatches > 0 ) {
+			// While it would be possible to simply remove all the other
+			// restricted solution mappings (i.e., the ones used for the
+			// batches created in the previous loop) from index, doing
+			// so would mean an index search for each of them. As a more
+			// efficient alternative, we simply clear the index and put
+			// the remaining restricted solution mappings back into the
+			// index. To this end, we have to temporarily collect them.
+
+			// Collect the remaining restricted solution mappings into a list.
+			final List<SolutionMapping> tmp = new ArrayList<>();
+			while ( it.hasNext() ) {
+				tmp.add( it.next() );
+			}
+
+			// Clear the index of restricted solution mappings and put
+			// the remaining ones from the list back into the index.
+			solMapsForBatches.clear();
+			solMapsForBatches.addAll(tmp);
 		}
 	}
 
-	protected void batchUp( final SolutionMapping inputSolMap,
-	                        final IntermediateResultElementSink sink,
-	                        final QueryProcContextExt ctx )
+	/**
+	 * Processes the given input solution mapping in preparation for creating
+	 * the batches for the bind-join requests. The aim is to make sure that
+	 * the {@link #solMapsForBatches} index contains a version of the input
+	 * solution mapping that is restricted to the join variables, which will
+	 * later be used in a bind-join request to retrieve the join partners for
+	 * the input solution mapping. The method also handles the case that the
+	 * given input solution mapping has a blank node for a join variable and,
+	 * thus, cannot have join partners, as well as the case that the input
+	 * solution mapping does not contain any of the join variables. In the
+	 * latter case, the method switches into full-retrieval mode (performing
+	 * a request to retrieve all solution mappings for the query of this
+	 * operator and, then, joining these solution mappings with the given
+	 * input solution mapping as well as with all earlier collected input
+	 * solution mappings).
+	 */
+	protected void processForBatching( final SolutionMapping inputSolMap,
+	                                   final IntermediateResultElementSink sink,
+	                                   final QueryProcContextExt ctx )
 			 throws ExecOpExecutionException
 	{
-		// First, if duplicate removal is allowed, we can safely ignore the given input
-		// solution mapping if we have seen the exact same mapping before (while
-		// populating the current batch).
-		if (    mayReduce
-		     && solMapsCoveredByCurrentBatch != null
-		     && solMapsCoveredByCurrentBatch.contains(inputSolMap) )
-			return;
+		// First, we create a version of the given input solution mapping
+		// that is restricted to the join variables; i.e., we project away
+		// all bindings for variables that are not join variables.
+		final RestrictedSolMapWithInputSolMaps restrInputSM =
+				new RestrictedSolMapWithInputSolMaps(inputSolMap, allJoinVars);
 
-		// Now we check whether we had to switch into full-retrieval mode,
-		// in which case we can find the join partners for the given input
-		// solution mapping within the full result that we had to retrieve.
-		if ( fullResult != null ) {
-			joinInFullRetrievalMode(inputSolMap, sink);
-			return;
-		}
-
-		// At this point, we know that we are in the normal bind-join mode.
-		// Let's first create a version of the input solution mapping that
-		// is restricted to the join variables; i.e., we project away all
-		// bindings for variables that are not join variables.
-		final Binding restrictedInputSolMap = SolutionMappingUtils.restrict(
-				inputSolMap.asJenaBinding(), varsInQuery );
-
-		// If the input solution mapping does not contain any of the join
-		// variables (and, thus, the restricted version of it is the empty
-		// mapping), then it is compatible (and, thus, can be joined) with
-		// every solution mapping that the federation member has for the
-		// query/pattern of this bind-join operator. In this case, we need
-		// to switch into full-retrieval mode.
-		if ( restrictedInputSolMap.isEmpty() ) {
+		// If the restricted solution mapping is the empty mapping (which
+		// means that the given input solution mapping does not contain
+		// any of the join variables, and is possible only if none of the
+		// join variables is a certain input variable), then the given
+		// input solution mapping is compatible (and, thus, can be joined)
+		// with every solution mapping that the federation member has for
+		// the query/pattern of this bind-join operator. In this case, we
+		// need to switch into full-retrieval mode.
+		if ( restrInputSM.asJenaBinding().isEmpty() ) {
 			switchToFullRetrievalMode(sink, ctx);
+			solMapsForBatches.clear();
 			joinInFullRetrievalMode(inputSolMap, sink);
 			return;
 		}
@@ -362,7 +408,7 @@ public abstract class BaseForExecOpParallelBindJoin<
 		// obtained from somewhere else). In this case, we do not need to
 		// proceed with this input solution mapping; but we have to send it
 		// to the output if we are operating under outer-join semantics.
-		if ( SolutionMappingUtils.containsBlankNodes(restrictedInputSolMap) ) {
+		if ( SolutionMappingUtils.containsBlankNodes(restrInputSM) ) {
 			if ( useOuterJoinSemantics ) {
 				numberOfOutputMappingsProduced.incrementAndGet();
 				sink.send(inputSolMap);
@@ -372,68 +418,145 @@ public abstract class BaseForExecOpParallelBindJoin<
 		}
 
 		// At this point, we know that we may retrieve join partners for
-		// the input solution mapping. Therefore, we add it to the current
-		// batch, which may have to be set up first.
-		if ( solMapsCoveredByCurrentBatch == null ) {
-			// set up the next batch
-			solMapsCoveredByCurrentBatch = mayReduce
-				? new HashSet<>()
-				: new ArrayList<>();
-			currentBatch = new HashSet<>();
+		// the given input solution mapping. Therefore, we add it to the
+		// currently-prepared batches. To this end, we need to distinguish
+		// three cases regarding the restricted version of the given input
+		// solution mapping:
+		// i) We have seen the same restricted solution mapping before.
+		// ii) The restricted version contains at least one of the other
+		// restricted solution mappings that we have seen before (which
+		// is possible only if allJoinVarsAreCertain == false).
+		// iii) the restricted solution mapping is new (i.e., not seen
+		// before) and does not contain any of the other restricted
+		// solution mappings that we have seen before.
+
+		// Let's determine which of these three cases we have.
+		RestrictedSolMapWithInputSolMaps seen = null; // to be set in case i
+		RestrictedSolMapWithInputSolMaps contained = null; // to be set in case ii
+		final Iterable<SolutionMapping> jps = solMapsForBatches.getJoinPartners(restrInputSM);
+		final Iterator<SolutionMapping> it = jps.iterator();
+		while ( seen == null  &&  contained == null  &&  it.hasNext() ) {
+			@SuppressWarnings("unchecked")
+			final RestrictedSolMapWithInputSolMaps jp = (RestrictedSolMapWithInputSolMaps) it.next();
+
+			if ( restrInputSM.sameSolMap(jp) ) {
+				// We have case i.
+				seen = jp;
+			}
+			else if ( ! allJoinVarsAreCertain && jp.includedIn(restrInputSM) ) {
+				// We have case ii.
+				contained = jp;
+			}
 		}
 
-		solMapsCoveredByCurrentBatch.add(inputSolMap);
+		// Now we handle the three cases, beginning with the first one.
+		if ( seen != null ) {
+			// If we have already seen the current restricted solution
+			// mapping before, then we can simply add the given input
+			// solution mapping to the collection of input solution
+			// mappings associated with the restricted solution mapping.
+			seen.addInputSolMap(inputSolMap);
+			return;
+		}
 
-		// Check whether the restricted version of the given input solution
-		// mapping is already covered by a solution mapping of the batch.
-		if ( ! alreadyCovered(restrictedInputSolMap) ) {
-			// If it is not covered, we need to add it to the batch, but first
-			// we may have to remove solution mappings from that set.
-			if ( ! allJoinVarsAreCertain ) {
-				// Update the current batch by removing the solution mappings
-				// that include the given restricted solution mapping.
-				// This is okay because the potential join partners captured
-				// by these solution mappings are also captured by the given
-				// restricted solution mapping, which we will add to the set
-				// in the next step. In fact, it is even necessary to do so
-				// in order to avoid spurious duplicates in the join result.
-				currentBatch.removeIf( sm -> SolutionMappingUtils.includedIn(restrictedInputSolMap, sm) );
+		// Now the second case.
+		if ( contained != null ) {
+			// If the current restricted solution mapping contains one of
+			// the restricted solution mappings that we have seen before,
+			// then the current one is covered by the contained one in the
+			// sense that a bind-join request with the contained one will
+			// retrieve all join partners for the current one. Therefore,
+			// we can simply add the given input solution mapping to the
+			// collection of input solution mappings associated with the
+			// contained solution mapping.
+			contained.addInputSolMap(inputSolMap);
+			return;
+		}
+
+		// Now it remains to handle the third case.
+		restrInputSM.addInputSolMap(inputSolMap);
+		solMapsForBatches.add(restrInputSM);
+
+		// Lastly, and still related to the third possible case, we check
+		// whether any of the restricted solution mappings that we have seen
+		// before contains the current one (which is possible only if some
+		// of the join variables are only possible input variables). If so,
+		// we can remove every such containing solution mapping and move the
+		// input solution mappings associated with it into the collection of
+		// input solution mappings associated with the current restricted
+		// solution mapping. It is okay to do so because a bind-join request
+		// with the current restricted solution mapping is guaranteed to also
+		// retrieve the join partners for these moved input solution mappings.
+		if ( ! allJoinVarsAreCertain ) {
+			// Collect the restricted solution mappings that can be removed.
+			Set<RestrictedSolMapWithInputSolMaps> toBeRemoved = null;
+			for ( final SolutionMapping jp : jps ) {
+				if ( restrInputSM.includedIn(jp) ) {
+					if ( toBeRemoved == null )
+						toBeRemoved = new HashSet<>();
+
+					@SuppressWarnings("unchecked")
+					final var _jp = (RestrictedSolMapWithInputSolMaps) jp;
+					toBeRemoved.add(_jp);
+				}
 			}
 
-			// Now we add it to the batch.
-			currentBatch.add(restrictedInputSolMap);
+			// For each of these restricted solution mappings ...
+			if ( toBeRemoved != null ) {
+				for ( final RestrictedSolMapWithInputSolMaps r : toBeRemoved ) {
+					// ... move its associated input solution mappings to
+					// the current restricted solution mapping, ...
+					final SolutionMappingsIndex idx = r.getIndexOfInputSolMaps();
+					restrInputSM.addInputSolMaps( idx.getAllSolutionMappings() );
+					idx.clear();
 
-			// Let's check whether the batch is full now.
-			if ( currentBatch.size() == batchSize ) {
-				// If the current batch is indeed full, we need to add it to
-				// the collection of batches to be used for the next round
-				// of requests, ...
-				batches.add(currentBatch);
-				solMapsCoveredPerBatch.add(solMapsCoveredByCurrentBatch);
-				// ... and make sure that we will start a new batch for the
-				// next input solution mapping (if any).
-				currentBatch                 = null;
-				solMapsCoveredByCurrentBatch = null;
+					// ... and remove it from the solution mappings to be used
+					// for creating the batches for the bind-join requests.
+					solMapsForBatches.remove(r);
+				}
 			}
 		}
 	}
 
-	protected boolean alreadyCovered( final Binding inputSolMapRestricted ) {
-		if ( currentBatch == null )
-			return false;
+	/**
+	 * Creates and issues the bind-join request for the given batch. The
+	 * resulting {@ CompletableFuture} that will process the response to
+	 * the request is added to {@link #futures}.
+	 */
+	protected void initiateProcessingOfBatch( final SolutionMappingsIndex batch,
+	                                          final IntermediateResultElementSink sink,
+	                                          final QueryProcContextExt ctx )
+			throws ExecOpExecutionException
+	{
+		// Create the bind-join request for the current batch.
+		final ReqType req = createRequest( batch.getAllSolutionMappings() );
 
-		if ( currentBatch.contains(inputSolMapRestricted) )
-			return true;
-
-		if ( ! allJoinVarsAreCertain ) {
-			for ( final Binding sm : currentBatch ) {
-				if ( SolutionMappingUtils.includedIn(sm, inputSolMapRestricted) ) {
-					return true;
-				}
-			}
+		// Issue the request via the federation access manager.
+		final CompletableFuture<RespType> f;
+		try {
+			f = ctx.getFederationAccessMgr().issueRequest( req, fm, ctx.ignoreRetrievalCache() );
+		}
+		catch ( final Exception e ) {
+			// Not strictly necessary, but doesn't hurt either.
+			final String msg = "Issuing a request during the execution of " +
+					"a bind join at the federation member with the service" +
+					"URI " + fm.getServiceURI() + " caused an exception " +
+					"(type: " + e.getClass().getName() + ") with the " +
+					"following message: " + e.getMessage();
+			throw new ExecOpExecutionException(msg, e, this);
 		}
 
-		return false;
+		numberOfRequestsIssued++;
+
+		// Create a response processor that shall handle the response
+		// obtained via the bind-join request (namely, joining it with
+		// the solution mappings covered by the current batch).
+		final MyResponseProcessor respProc = new MyResponseProcessor( batch,
+		                                                              sink );
+
+		// Attach the response processor to the future for the request and
+		// remember the future so that we can wait for its completion later.
+		futures.add( f.thenAccept(respProc) );
 	}
 
 	@Override
@@ -452,16 +575,8 @@ public abstract class BaseForExecOpParallelBindJoin<
 		// are still in the normal bind-join mode), we need to check whether
 		// the last batch of input solution mappings is still incomplete. If
 		// it is, it needs to be processed now, even if incomplete.
-		if ( fullResult == null ) {
-			if ( currentBatch != null && ! currentBatch.isEmpty() ) {
-				batches.add(currentBatch);
-				solMapsCoveredPerBatch.add(solMapsCoveredByCurrentBatch);
-
-				initiateProcessingOfBatches(sink, ctx);
-
-				currentBatch                 = null;
-				solMapsCoveredByCurrentBatch = null;
-			}
+		if ( fullResult == null && ! solMapsForBatches.isEmpty() ) {
+			initiateProcessingOfBatch(solMapsForBatches, sink, ctx);
 		}
 
 		// Now we wait for all the futures to be completed. Note that this
@@ -489,74 +604,17 @@ public abstract class BaseForExecOpParallelBindJoin<
 	}
 
 	/**
-	 * Issues a bind-join request for every *full* batch of solution mappings
-	 * that has been created from the given input solution mappings up to this
-	 * point. The {@link CompletableFuture}s obtained for issuing each of these
-	 * requests is connected to a {@link MyResponseProcessor} that will handle
-	 * the processing of the response (joining the solution mappings from the
-	 * response with the solution mappings covered by the corresponding batch.
-	 */
-	protected void initiateProcessingOfBatches( final IntermediateResultElementSink sink,
-	                                            final QueryProcContextExt ctx )
-			throws ExecOpExecutionException
-	{
-		assert batches.size() == solMapsCoveredPerBatch.size();
-
-		// Iterate over the *full* batches, including the corresponding
-		// collections of solution mappings covered by these batches.
-		final Iterator<Set<Binding>> itBatches = batches.iterator();
-		final Iterator<Collection<SolutionMapping>> it2 = solMapsCoveredPerBatch.iterator();
-		while ( itBatches.hasNext() ) {
-			final Set<Binding> batch = itBatches.next();
-			final Collection<SolutionMapping> solMapsCoveredByBatch = it2.next();
-
-			// Create the bind-join request for the current batch and, once
-			// this is done, we can already forget the solution mappings of
-			// that batch (to enable the GC to free up memory early).
-			final ReqType req = createRequest(batch);
-			batch.clear();
-
-			// Issue the request via the federation access manager.
-			final CompletableFuture<RespType> f;
-			try {
-				f = ctx.getFederationAccessMgr().issueRequest( req, fm, ctx.ignoreRetrievalCache() );
-			}
-			catch ( final Exception e ) {
-				// Not strictly necessary, but doesn't hurt either.
-				final String msg = "Issuing a request during the execution of " +
-						"a bind join at the federation member with the service" +
-						"URI " + fm.getServiceURI() + " caused an exception " +
-						"(type: " + e.getClass().getName() + ") with the " +
-						"following message: " + e.getMessage();
-				throw new ExecOpExecutionException(msg, e, this);
-			}
-
-			numberOfRequestsIssued++;
-
-			// Create a response processor that shall handle the response
-			// obtained via the bind-join request (namely, joining it with
-			// the solution mappings covered by the current batch).
-			final MyResponseProcessor respProc = new MyResponseProcessor( solMapsCoveredByBatch,
-			                                                              sink );
-
-			// Attach the response processor to the future for the request and
-			// remember the future so that we can wait for its completion later.
-			futures.add( f.thenAccept(respProc) );
-		}
-	}
-
-	/**
 	 * Such a response processor will obtain the result from a bind-join
 	 * request and join that result with the solution mappings that have
 	 * been covered by the batch used for creating the request.
 	 */
 	protected class MyResponseProcessor implements Consumer<RespType> {
-		protected final Collection<SolutionMapping> solMapsCoveredByBatch;
+		protected final SolutionMappingsIndex batch;
 		protected final IntermediateResultElementSink sink;
 
-		public MyResponseProcessor( final Collection<SolutionMapping> solMapsCoveredByBatch,
+		public MyResponseProcessor( final SolutionMappingsIndex batch,
 		                            final IntermediateResultElementSink sink ) {
-			this.solMapsCoveredByBatch = solMapsCoveredByBatch;
+			this.batch = batch;
 			this.sink = sink;
 		}
 
@@ -601,9 +659,9 @@ public abstract class BaseForExecOpParallelBindJoin<
 
 			final long outputCount;
 			if ( useOuterJoinSemantics )
-				outputCount = leftOuterJoin(solMapsCoveredByBatch, solmaps, sink);
+				outputCount = leftOuterJoin(batch, solmaps, sink);
 			else
-				outputCount = innerJoin(solMapsCoveredByBatch, solmaps, sink);
+				outputCount = innerJoin(batch, solmaps, sink);
 
 			// Update statistics.
 			numberOfOutputMappingsProduced.addAndGet(outputCount);
@@ -613,9 +671,9 @@ public abstract class BaseForExecOpParallelBindJoin<
 				numOfSolMapsRetrievedPerReq.add( c.size() );
 			}
 
-			// We are done here and can forget the solution mappings
-			// from which the processed batch was created.
-			solMapsCoveredByBatch.clear();
+			// We are done here and can forget the batch, including the input
+			// solution mappings from which the processed batch was created.
+			batch.clear();
 		}
 	}
 
@@ -625,14 +683,18 @@ public abstract class BaseForExecOpParallelBindJoin<
 		recordExceptionCaughtDuringExecution(e);
 	}
 
-	protected long innerJoin( final Iterable<SolutionMapping> left,
-	                          final Iterable<SolutionMapping> right,
+	protected long innerJoin( final SolutionMappingsIndex batch,
+	                          final Iterable<SolutionMapping> response,
 	                          final IntermediateResultElementSink sink ) {
 		long outputCount = 0L;
-		for ( final SolutionMapping sm1 : left ) {
-			for ( final SolutionMapping sm2 : right ) {
-				if ( SolutionMappingUtils.compatible(sm1, sm2) ) {
-					sink.send( SolutionMappingUtils.merge(sm1,sm2) );
+		for ( final SolutionMapping retrievedSM : response ) {
+			for ( final SolutionMapping jpFromBatch : batch.getJoinPartners(retrievedSM) ) {
+				@SuppressWarnings("unchecked")
+				final var r = (RestrictedSolMapWithInputSolMaps) jpFromBatch;
+				final SolutionMappingsIndex idx = r.getIndexOfInputSolMaps();
+
+				for ( final SolutionMapping jp : idx.getJoinPartners(retrievedSM) ) {
+					sink.send( SolutionMappingUtils.merge(retrievedSM,jp) );
 					outputCount++;
 				}
 			}
@@ -641,23 +703,65 @@ public abstract class BaseForExecOpParallelBindJoin<
 		return outputCount;
 	}
 
-	protected long leftOuterJoin( final Iterable<SolutionMapping> left,
-	                              final Iterable<SolutionMapping> right,
+	protected long leftOuterJoin( final SolutionMappingsIndex batch,
+	                              final Iterable<SolutionMapping> response,
 	                              final IntermediateResultElementSink sink ) {
 		long outputCount = 0L;
-		for ( final SolutionMapping sm1 : left ) {
-			boolean hasJoinPartner = false;
-			for ( final SolutionMapping sm2 : right ) {
-				if ( SolutionMappingUtils.compatible(sm1, sm2) ) {
-					sink.send( SolutionMappingUtils.merge(sm1,sm2) );
+
+		// Data structure to record, per solution mapping from the batch,
+		// the input solution mappings that have at least one join partner
+		// among the retrieved solution mappings. This will be needed later
+		// to identify the input solution mappings that did not have any
+		// join partner and, thus, need to be sent to the output as is.
+		// Separating the recorded input solution mappings with join partners
+		// per solution mapping from the batch is an optimization that will
+		// make the search for input solution mappings without join partners
+		// more efficient because it reduces the search space. Another side
+		// effect is that, for solution mappings from the batch for which
+		// none of the input solution mappings has a join partner, we will
+		// be able to send their corresponding input solution mappings to
+		// the output immediately, without any further checks.
+		final Map<RestrictedSolMapWithInputSolMaps, Set<SolutionMapping>>
+				solMapsWithJoinPartners = new HashMap<>();
+
+		for ( final SolutionMapping retrievedSM : response ) {
+			for ( final SolutionMapping jpFromBatch : batch.getJoinPartners(retrievedSM) ) {
+				@SuppressWarnings("unchecked")
+				final var r = (RestrictedSolMapWithInputSolMaps) jpFromBatch;
+				final SolutionMappingsIndex idx = r.getIndexOfInputSolMaps();
+
+				for ( final SolutionMapping jp : idx.getJoinPartners(retrievedSM) ) {
+					sink.send( SolutionMappingUtils.merge(retrievedSM,jp) );
 					outputCount++;
-					hasJoinPartner = true;
+
+					// Record the current input solution mapping in the
+					// extra data structure. To do so, we may have to ...
+					Set<SolutionMapping> jps = solMapsWithJoinPartners.get(r);
+					if ( jps == null ) {
+						// ... extend the data structure for the current
+						// solution mapping from the batch.
+						jps = new HashSet<>();
+						solMapsWithJoinPartners.put(r, jps);
+					}
+
+					jps.add(jp);
 				}
 			}
+		}
 
-			if ( ! hasJoinPartner ) {
-				sink.send(sm1);
-				outputCount++;
+		// Find the input solution mappings that did not have a join
+		// partner. We search for them per the solution mappings in
+		// the batch.
+		for ( final SolutionMapping smFromBatch : batch.getAllSolutionMappings() ) {
+			@SuppressWarnings("unchecked")
+			final var r = (RestrictedSolMapWithInputSolMaps) smFromBatch;
+
+			final Set<SolutionMapping> jps = solMapsWithJoinPartners.get(r);
+			for ( final SolutionMapping inputSM : r.getIndexOfInputSolMaps() ) {
+				if ( jps == null || ! jps.contains(inputSM) ) {
+					sink.send(inputSM);
+					outputCount++;
+				}
 			}
 		}
 
@@ -674,7 +778,7 @@ public abstract class BaseForExecOpParallelBindJoin<
 	 * given solution mappings is the empty solution mapping, and that the
 	 * given set of solution mappings is duplicate free and nonempty.
 	 */
-	protected abstract ReqType createRequest( Set<Binding> batch );
+	protected abstract ReqType createRequest( Iterable<SolutionMapping> batch );
 
 	/**
 	 * Implementations of this function should extract solution mappings
@@ -701,7 +805,19 @@ public abstract class BaseForExecOpParallelBindJoin<
 			throws ExecOpExecutionException
 	{
 		obtainFullResult(ctx);
-		handleCollectedSolMaps(sink);
+
+		// Now let's make sure that all the input solution mappings
+		// collected while preparing the current set of batches are
+		// joined with the retrieved solution mappings in 'fullResult'.
+		for ( final SolutionMapping smForBatches : solMapsForBatches.getAllSolutionMappings() ) {
+			@SuppressWarnings("unchecked")
+			final var r = (RestrictedSolMapWithInputSolMaps) smForBatches;
+			final SolutionMappingsIndex idx = r.getIndexOfInputSolMaps();
+
+			for ( final SolutionMapping inputSolMap : idx.getAllSolutionMappings() ) {
+				joinInFullRetrievalMode(inputSolMap, sink);
+			}
+		}
 	}
 
 	/**
@@ -727,61 +843,12 @@ public abstract class BaseForExecOpParallelBindJoin<
 
 		statsOfFullRetrievalReqOp = reqOp.getStats();
 
-		final Set<Var> certainJoinVars = new HashSet<>(varsInQuery);
-		certainJoinVars.removeAll(inputVars.getPossibleVariables());
-
-		if ( certainJoinVars.isEmpty() ) {
-			fullResult = new SolutionMappingsIndexNoJoinVars(mayReduce);
-		}
-		else if ( certainJoinVars.size() == 1 ) {
-			final Var joinVar = certainJoinVars.iterator().next();
-			fullResult = new SolutionMappingsHashTableBasedOnOneVar(joinVar, mayReduce);
-		}
-		else if ( certainJoinVars.size() == 2 ) {
-			final Iterator<Var> liVar = certainJoinVars.iterator();
-			final Var joinVar1 = liVar.next();
-			final Var joinVar2 = liVar.next();
-
-			fullResult = new SolutionMappingsHashTableBasedOnTwoVars(joinVar1, joinVar2, mayReduce);
-		}
-		else {
-			fullResult = new SolutionMappingsHashTable(certainJoinVars, mayReduce);
-		}
+		fullResult = SolutionMappingsIndexFactory.create( certainJoinVars,
+		                                                  allJoinVarsAreCertain,
+		                                                  mayReduce );
 
 		for ( final SolutionMapping sm : mySink.getCollectedSolutionMappings() )
 			fullResult.add(sm);
-	}
-
-	/**
-	 * Makes sure that all the input solution mappings collected so far are
-	 * joined with the retrieved solution mappings in {@link #fullResult};
-	 * resulting solution mappings are send to the given sink.
-	 */
-	protected void handleCollectedSolMaps( final IntermediateResultElementSink sink ) {
-		for ( final Collection<SolutionMapping> b : solMapsCoveredPerBatch ) {
-			joinInFullRetrievalMode(b, sink);
-		}
-
-		solMapsCoveredPerBatch.clear();
-		batches.clear();
-
-		if ( solMapsCoveredByCurrentBatch != null ) {
-			joinInFullRetrievalMode(solMapsCoveredByCurrentBatch, sink);
-
-			solMapsCoveredByCurrentBatch.clear();
-			solMapsCoveredByCurrentBatch = null;
-
-			currentBatch.clear();
-			currentBatch = null;
-		}
-	}
-
-	protected void joinInFullRetrievalMode( final Iterable<SolutionMapping> batchOfSolMaps,
-	                                        final IntermediateResultElementSink sink )
-	{
-		for ( final SolutionMapping inputSM : batchOfSolMaps ) {
-			joinInFullRetrievalMode(inputSM, sink);
-		}
 	}
 
 	protected void joinInFullRetrievalMode( final SolutionMapping inputSolMap,
@@ -851,5 +918,95 @@ public abstract class BaseForExecOpParallelBindJoin<
 
 		return s;
 	}
+
+	/**
+	 * This class represents the restricted solution mappings that the
+	 * bind-join algorithm collects for creating the batches of the bind-join
+	 * requests, each of them together with a collection of input solution
+	 * mappings that are covered by the restricted solution mapping ("covered"
+	 * in the sense that the restricted solution mapping is a version of each
+	 * of these input solution mappings that is restricted to the join
+	 * variables and, thus, the request that contains the restricted solution
+	 * mapping will retrieve join partners for these input solution mappings
+	 * (if there are any).
+	 */
+	protected class RestrictedSolMapWithInputSolMaps extends SolutionMappingImpl
+	{
+		protected SolutionMappingsIndex inputSolMaps = null;
+
+		public RestrictedSolMapWithInputSolMaps( final SolutionMapping inputSolMap,
+		                                         final Set<Var> allJoinVars ) {
+			super( restrict(inputSolMap, allJoinVars) );
+		}
+
+		protected static Binding restrict( final SolutionMapping inputSolMap,
+		                                   final Set<Var> allJoinVars ) {
+			return SolutionMappingUtils.restrict( inputSolMap.asJenaBinding(),
+			                                      allJoinVars );
+		}
+
+		/**
+		 * Add another input solution mapping to the collection of input
+		 * solution mappings that this restricted solution mappings covers.
+		 * Hence, it is assumed that the given solution mapping is compatible
+		 * with this restricted solution mapping; i.e., restricting the given
+		 * solution mapping to the join variables must result in this
+		 * restricted solution mapping. 
+		 *
+		 * @param inputSolMap - the input solution mapping to be added
+		 */
+		public void addInputSolMap( final SolutionMapping inputSolMap ) {
+			ensureIndexIsSetUp();
+			inputSolMaps.add(inputSolMap);
+		}
+
+		/**
+		 * Add further input solution mappings to the collection of input
+		 * solution mappings that this restricted solution mappings covers.
+		 * Hence, it is assumed that each of the given solution mappings is
+		 * compatible with this restricted solution mapping; i.e., restricting
+		 * each of the given solution mappings to the join variables must
+		 * result in this restricted solution mapping. 
+		 *
+		 * @param it - an iterable over the input solution mappings to be added
+		 */
+		public void addInputSolMaps( final Iterable<SolutionMapping> it ) {
+			ensureIndexIsSetUp();
+			it.forEach( sm -> inputSolMaps.add(sm) );
+		}
+
+		public SolutionMappingsIndex getIndexOfInputSolMaps() {
+			if ( inputSolMaps == null )
+				throw new IllegalStateException();
+
+			return inputSolMaps;
+		}
+
+		public boolean sameSolMap( final SolutionMapping other ) {
+			return other.asJenaBinding().equals(jenaObj);
+		}
+
+		/**
+		 * Returns <code>true</code> if the variables in this solution
+		 * mapping are a proper subset of the variables in the given
+		 * solution mapping and the two solution mappings are compatible.
+		 * In other words, both solution mappings are the same for the
+		 * subset of variables for which they both have bindings and,
+		 * additionally, the given solution mapping has bindings for
+		 * additional variables.
+		 */
+		public boolean includedIn( final SolutionMapping other ) {
+			return SolutionMappingUtils.includedIn(this, other);
+		}
+
+		protected void ensureIndexIsSetUp() {
+			if ( inputSolMaps != null ) return;
+
+			inputSolMaps = SolutionMappingsIndexFactory.create( certainJoinVars,
+			                                                    allJoinVarsAreCertain,
+			                                                    mayReduce );
+		}
+
+	} // end of RestrictedSolMapWithInputSolMaps
 
 }

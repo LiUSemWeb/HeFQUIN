@@ -3,6 +3,7 @@ package se.liu.ida.hefquin.engine.queryplan.executable.impl.ops;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 
 import org.apache.jena.sparql.core.Var;
@@ -13,6 +14,7 @@ import org.apache.jena.sparql.syntax.ElementGroup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import se.liu.ida.hefquin.base.data.SolutionMapping;
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
 import se.liu.ida.hefquin.base.query.impl.GenericSPARQLGraphPatternImpl1;
@@ -100,6 +102,13 @@ public class ExecOpSequentialBindJoinSPARQLwithVALUES
 		return new ExecOpRequestSPARQL<>(request, fm, mayReduce, false, null);
 	}
 
+	public static SPARQLRequest createRequest( final Iterable<SolutionMapping> solMaps,
+	                                           final Element pattern,
+	                                           final boolean mayReduce ) {
+		final Element valuesClause = createValuesClause(solMaps);
+		return createRequest(valuesClause, pattern, mayReduce);
+	}
+
 	public static SPARQLRequest createRequest( final Set<Binding> solMaps,
 	                                           final Element pattern,
 	                                           final boolean mayReduce ) {
@@ -107,6 +116,12 @@ public class ExecOpSequentialBindJoinSPARQLwithVALUES
 		log.debug( "Creating VALUES clause for {} bindings", solMaps.size() );
 		final Element valuesClause = createValuesClause(solMaps);
 
+		return createRequest(valuesClause, pattern, mayReduce);
+	}
+
+	public static SPARQLRequest createRequest( final Element valuesClause,
+	                                           final Element pattern,
+	                                           final boolean mayReduce ) {
 		// Combine the VALUES clause with the graph pattern of this operator.
 		final ElementGroup group = new ElementGroup();
 		group.addElement( valuesClause );
@@ -114,6 +129,28 @@ public class ExecOpSequentialBindJoinSPARQLwithVALUES
 
 		// Create the request using the combined pattern.
 		return new SPARQLRequestImpl( new GenericSPARQLGraphPatternImpl1(group), null, null, mayReduce );
+	}
+
+	public static Element createValuesClause( final Iterable<SolutionMapping> solMaps ) {
+		// Collect the variables bound by the given solution mappings
+		// (which are guaranteed to be all join variables).
+		final Set<Var> joinVars = new HashSet<>();
+		final List<Binding> jenaSolMaps = new ArrayList<>();
+		for ( final SolutionMapping sm : solMaps ) {
+			final Binding b = sm.asJenaBinding();
+
+			final Iterator<Var> it = b.vars();
+			while ( it.hasNext() ) {
+				joinVars.add( it.next() );
+			}
+
+			jenaSolMaps.add(b);
+		}
+
+		log.debug("Constructed VALUES clause with {} join variables and {} bindings", joinVars.size(), jenaSolMaps.size());
+
+		// Create the VALUES clause.
+		return new ElementData( new ArrayList<>(joinVars), jenaSolMaps );
 	}
 
 	public static Element createValuesClause( final Set<Binding> solMaps ) {

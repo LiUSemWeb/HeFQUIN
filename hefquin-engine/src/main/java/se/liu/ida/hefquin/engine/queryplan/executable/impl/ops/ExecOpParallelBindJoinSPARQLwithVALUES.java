@@ -1,12 +1,10 @@
 package se.liu.ida.hefquin.engine.queryplan.executable.impl.ops;
 
-import java.util.Set;
-
-import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.syntax.Element;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import se.liu.ida.hefquin.base.data.SolutionMapping;
 import se.liu.ida.hefquin.base.query.ExpectedVariables;
 import se.liu.ida.hefquin.base.query.SPARQLGraphPattern;
 import se.liu.ida.hefquin.base.query.utils.QueryPatternUtils;
@@ -77,10 +75,9 @@ public class ExecOpParallelBindJoinSPARQLwithVALUES
 	}
 
 	@Override
-	protected SPARQLRequest createRequest( final Set<Binding> batch ) {
+	protected SPARQLRequest createRequest( final Iterable<SolutionMapping> batch ) {
 		log.debug(
-			"Creating parallel VALUES-based SPARQL bind-join request with {} bindings for endpoint {}",
-			batch.size(),
+			"Creating parallel VALUES-based SPARQL bind-join request for endpoint {}",
 			fm );
 		return ExecOpSequentialBindJoinSPARQLwithVALUES.createRequest(batch, pattern, this.mayReduce);
 	}

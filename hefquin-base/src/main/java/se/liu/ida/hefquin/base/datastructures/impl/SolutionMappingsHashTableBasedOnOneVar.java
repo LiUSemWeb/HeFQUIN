@@ -131,6 +131,17 @@ public class SolutionMappingsHashTableBasedOnOneVar extends SolutionMappingsInde
 		map.clear();
 	}
 
+	@Override
+	protected boolean _remove( final SolutionMapping sm ) {
+		final Node valKeys = getVarKey(sm);
+		if ( valKeys == null ) return false;
+
+		final List<SolutionMapping> solMapList = map.get(valKeys);
+		if ( solMapList == null ) return false;
+
+		return solMapList.remove(sm);
+	}
+
 	/**
 	 * This method assumes that the only variable that the given solution
 	 * mapping has in common with the solution mappings in the index is the
